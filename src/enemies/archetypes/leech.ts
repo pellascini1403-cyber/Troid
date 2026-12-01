@@ -21,8 +21,17 @@ export interface LeechParams {
 export type LeechState = 'dormant' | 'rise' | 'bite' | 'exposed' | 'sink';
 
 /**
+ * How much farther than the ambush the puddle starts to stir (m), and how much higher or lower than it may be the hero (m). A hero at a run covers 8.4 m a second: a reaction of 250 ms from the first sign is 2.1 m, so a stir that begins
+ * 6.5 m out (1.7 + 4.8) puts the take-off a player who answers it at about 4.4 m — inside the 3.6–4.7 m in which a jump clears the puddle without waking it.
+ */
+export const STIR_RANGE = 4.8;
+export const STIR_HEIGHT = 1.5;
+
+/**
  * `dormant → rise → bite → exposed → (bite | sink) → dormant`. Asleep it is a patch of dark on the floor that nothing can touch — the blow goes through it — and it springs on whoever walks over it, with a rise
- * so short it can only be read the second time. The bite is not interrupted (nothing stops it but the end of it); afterwards it is up and exposed, which is what it costs it.
+ * so short that it is an ambush the first time (300 ms: an attentive player can answer it, a runner who does not is bitten). The bite is not interrupted (nothing stops it but the end of it); afterwards it is up and exposed,
+ * which is what it costs it. Before it springs it STIRS (docs/PROMPT26-LOG.md F1.3): with someone coming, within `STIR_RANGE` of the place it would spring, its surface swells and quickens — the `alert` animation, a picture
+ * and nothing else: no rule of the game reads it.
  */
 export class LeechBrain extends BaseBrain {
   constructor(enemy: Enemy, sim: SimServices, private readonly p: LeechParams) {
@@ -104,8 +113,12 @@ export class LeechBrain extends BaseBrain {
   protected pose(state: string, t: number): BrainPose {
     const a = this.attackOf(this.p.attack);
     switch (state) {
-      case 'dormant':
-        return { anim: 'crouch' };
+      case 'dormant': {
+        // someone is coming: it stirs. `t` is 1 at the edge of the warning and 0 at the edge of the ambush (the rigs read an `alert` as a thing that fades, so the picture grows as `t` falls)
+        const gap = Math.abs(this.dx());
+        const near = gap <= this.p.ambushRange + STIR_RANGE && Math.abs(this.dy()) <= this.p.ambushHeight + STIR_HEIGHT && !this.sim.player.health.dead;
+        return near ? { anim: 'alert', t: Math.max(0, Math.min(1, (gap - this.p.ambushRange) / STIR_RANGE)) } : { anim: 'crouch' };
+      }
       case 'rise':
         return { anim: 'telegraph', phase: 'startup', t: Math.min(1, t / a.startup) };
       case 'bite':

@@ -200,7 +200,9 @@ export const PISTON_DRONE: EnemyDefinition = {
 };
 
 // ---------------------------------------------------------------------------------------------------------- Floor Leech
-export const LEECH_BITE = blow({ id: 'leech_bite', startup: 12, active: 8, recovery: 48, hitbox: hit(-0.4, 0, 1.5, 0.6), damage: 2, knockback: { x: 5, y: 4 } });
+// The rise is 18 ticks (300 ms), not 12 (docs/PROMPT26-LOG.md F1.3): measured with a player who answers the moment it begins, 200 ms could be answered by nobody with a reaction slower than 150 ms (a runner is inside the bite 11 ticks after
+// the rise starts); 300 ms can be answered with a jump forward or a dash by an attentive 250 ms, and still catches a runner who does not answer. More (24 ticks) and a runner is past the bite before it lands: an ambusher that cannot ambush.
+export const LEECH_BITE = blow({ id: 'leech_bite', startup: 18, active: 8, recovery: 48, hitbox: hit(-0.4, 0, 1.5, 0.6), damage: 2, knockback: { x: 5, y: 4 } });
 export const FLOOR_LEECH: EnemyDefinition = {
   id: 'floor_leech',
   nameKey: 'enemy.leech.name',

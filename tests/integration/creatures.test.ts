@@ -557,7 +557,7 @@ describe('Piston Drone: follows from above and drops', () => {
 });
 
 describe('Floor Leech: a puddle that springs', () => {
-  it('asleep nothing touches it; it springs on a hero within 1.7 m after a rise of only 12 ticks', () => {
+  it('asleep nothing touches it; it springs on a hero within 1.7 m after a rise of 18 ticks (300 ms: docs/PROMPT26-LOG.md F1.3)', () => {
     const s = arena(20);
     const e = spawn(s, 'floor_leech', 30);
     s.d.step(2);
@@ -571,7 +571,7 @@ describe('Floor Leech: a puddle that springs', () => {
     expect(e.health.current, 'the blow went through the puddle').toBe(3);
     s.d.teleport(28.6, 2);
     until(s, e, 'rise');
-    expect(until(s, e, 'bite')).toBeGreaterThanOrEqual(11);
+    expect(until(s, e, 'bite')).toBeGreaterThanOrEqual(17);
   });
 
   it('bites for two, cannot be stopped in the middle of the bite, and is up and exposed afterwards', () => {

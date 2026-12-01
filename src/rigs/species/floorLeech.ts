@@ -77,13 +77,19 @@ export const FLOOR_LEECH_RIG: RigDef = {
     const eyeB = k.part('eye-b', (pen) => pen.ellipse(0, 0, 1.5, 2.2).fill(PALETTE.whiteHot));
     const glow = k.glow(GLOW, 40, 0);
     const glints = [0, 1].map(() => k.glow(GLOW, 8, 0));
+    // the light that comes up through the ink when someone is near (F1.3): wider than the puddle and flat, lying on it
+    const halo = k.glow(GLOW, 170, 0);
+    halo.scale.y *= 0.3;
 
     mouth.addChild(maw);
-    root.addChild(puddle, ripple, body, belly, mouth, eyeA, eyeB, glow, ...glints);
+    root.addChild(puddle, halo, ripple, body, belly, mouth, eyeA, eyeB, glow, ...glints);
 
     let up = 0;
     let lunge = 0;
     let coil = 0;
+    // someone is coming (F1.3): the surface swells and the ripple quickens before it springs — 0 asleep, 1 when the hero is at the edge of its ambush
+    let stir = 0;
+    let stirTime = 0;
 
     return {
       root,
@@ -102,6 +108,10 @@ export const FLOOR_LEECH_RIG: RigDef = {
         up = dt > 0 ? damp(up, sinking ? 1 - easeIn(f.p) : wantUp, rise ? 22 : sinking ? 12 : 14, dt) : up;
         lunge = dt > 0 ? damp(lunge, bite ? 1 : 0, bite ? 40 : 10, dt) : lunge;
         coil = dt > 0 ? damp(coil, open ? 1 : 0, 10, dt) : coil;
+        // (`alert` is the stir: `p` is 1 at the edge of the warning and 0 at the edge of the ambush, so the closer, the more; it reaches its full strength by the middle of the warning, so that it is seen from where a player can still answer it)
+        const warned = f.anim === 'alert' && !dead;
+        stir = dt > 0 ? damp(stir, warned ? Math.min(1, (1 - f.p) * 2.4) : 0, 9, dt) : stir;
+        stirTime += dt * 1.8 * stir; // (the ripple runs faster the more it stirs, from where it was: no jump)
 
         // the pose: a blend of flat, standing, thrown and coiled — and a wave of its own along it
         let pts = mixPose(FLAT, STAND, up);
@@ -140,17 +150,21 @@ export const FLOOR_LEECH_RIG: RigDef = {
 
         // asleep: a ripple crosses the puddle now and then, and two glints blink in it
         const sleeping = up < 0.35;
-        const rp = (f.t * 0.45) % 1;
+        const rp = (f.t * 0.45 + stirTime) % 1;
         ripple.visible = sleeping && !dead;
-        ripple.alpha = Math.sin(rp * Math.PI) * 0.7 * (1 - up * 2);
-        place(ripple, -24 + rp * 48, 4, 0, 0.3 + 1.3 * rp, 0.8);
+        ripple.alpha = Math.min(1, Math.sin(rp * Math.PI) * (0.7 + 0.3 * stir)) * (1 - up * 2);
+        place(ripple, -24 + rp * 48, 4, 0, 0.3 + 1.3 * rp, 0.8 + 0.5 * stir);
         glints.forEach((g, i) => {
           g.visible = sleeping && !dead;
           g.position.set(6 + i * 13, -3.5);
-          g.alpha = (0.35 + 0.65 * Math.max(0, Math.sin(f.t * 1.3 + i * 2.4))) * (1 - up * 3);
+          // (the two glints are lit and steady when it stirs: eyes that are open)
+          g.alpha = Math.min(1, (0.35 + 0.65 * Math.max(0, Math.sin(f.t * 1.3 + i * 2.4))) * (1 - stir) + stir) * (1 - up * 3);
         });
-        // the puddle thins as it comes up and spreads when it dies
-        place(puddle, 0, 0, 0, 1 + 0.12 * up + (dead ? 0.4 * f.dying : 0), 1 - 0.3 * up - (dead ? 0.5 * f.dying : 0));
+        // the puddle thins as it comes up and spreads when it dies; stirring, it swells and beats like something breathing under the ink, and a violet light comes up through it
+        const swell = stir * (0.7 + 0.3 * Math.sin(f.t * 9));
+        halo.alpha = dead ? 0 : Math.min(1, 0.55 * stir * (0.75 + 0.25 * Math.sin(f.t * 7)) * (1 - up * 3));
+        halo.position.set(0, -6);
+        place(puddle, 0, 0, 0, 1 + 0.12 * up + 0.06 * stir + (dead ? 0.4 * f.dying : 0), 1 - 0.3 * up + 0.7 * swell - (dead ? 0.5 * f.dying : 0));
         puddle.alpha = dead ? 1 - Math.max(0, (f.dying - 0.5) / 0.5) : 1;
       },
     };
