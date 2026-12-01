@@ -650,3 +650,40 @@ describe('AudioEngine: observing it and putting it away', () => {
     expect(rig.ctx.nodes.filter((n) => n.connected).length).toBe(baseline);
   });
 });
+
+describe('AudioEngine: mono sound (docs/PROMPT26-LOG.md F2.6)', () => {
+  /** The last node before the speakers: the one the stereo picture is folded at. */
+  const lastNode = (rig: Rig): { channelCount?: number; channelCountMode?: string } => rig.ctx.nodes.find((n) => n.outputs.includes(rig.ctx.destination) && n.kind === 'gain') as never;
+
+  it('stereo by default: the last node takes as many channels as it is given', async () => {
+    const rig = await running();
+    const n = lastNode(rig);
+    expect([n.channelCountMode, n.channelCount]).toEqual(['max', 2]);
+  });
+
+  it('mono folds the picture into one channel at the last node (the speakers are given it twice), and stereo puts it back', async () => {
+    const rig = await running();
+    rig.engine.setMono(true);
+    let n = lastNode(rig);
+    expect([n.channelCountMode, n.channelCount]).toEqual(['explicit', 1]);
+    rig.engine.setMono(false);
+    n = lastNode(rig);
+    expect([n.channelCountMode, n.channelCount]).toEqual(['max', 2]);
+  });
+
+  it('a choice made before the sound has a context (it arrives after the first frame, and wakes with the first gesture) is in force when the context is made', () => {
+    const rig = makeRig({ context: { blocked: true } });
+    rig.engine.setMono(true);
+    rig.engine.unlock();
+    const n = lastNode(rig);
+    expect([n.channelCountMode, n.channelCount]).toEqual(['explicit', 1]);
+  });
+
+  it('changes nothing about how loud the sounds are at the speakers: only the channels', async () => {
+    const rig = await running();
+    const sfx = rig.ctx.nodes.find((n) => n.kind === 'gain') as FakeGain;
+    const before = rig.ctx.audibleGain(sfx);
+    rig.engine.setMono(true);
+    expect(rig.ctx.audibleGain(sfx)).toBe(before);
+  });
+});

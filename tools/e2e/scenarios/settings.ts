@@ -308,9 +308,9 @@ export const settings: Scenario = {
     await enterScreen(page, 'sound');
     assert.equal(await text(page, 'settings-volume-section').then((t) => t.includes('Volumen')), true);
     await setRange(page, 'settings-volume', 0.5);
-    const upgraded = await savedWhere(page, (f) => f['version'] === 5, 'the file is version 5 from the first change (1 → 2 → 3 → 4 → 5)');
+    const upgraded = await savedWhere(page, (f) => f['version'] === 7, 'the file is version 7 from the first change (1 → 2 → 3 → 4 → 5 → 6 → 7)');
     assert.equal(upgraded['slot'], 1, 'the game it was playing is the first, where every save made so far lives');
-    assert.deepEqual(upgraded['accessibility'], { reduceFlashes: false, reduceShake: false, hudScale: 1 }, 'and no accessibility choice is on');
+    assert.deepEqual(upgraded['accessibility'], { reduceFlashes: false, reduceShake: false, hudScale: 1, textScale: 1, toggleCrouch: false, monoAudio: false }, 'and no accessibility choice is on');
     assert.deepEqual(upgraded['volume'], { master: 0.5, music: 0.7, sfx: 0.9, ambience: 0.8 }, 'the general volume the player chose, the other three at their defaults');
     assert.equal(upgraded['language'], 'es');
     assert.deepEqual([upgraded['touch'].scale, upgraded['touch'].opacity], [1.2, 0.8], 'and what version 1 held is still in it');
@@ -439,7 +439,7 @@ async function settingsTouch(ctx: Ctx): Promise<void> {
   await q(page, 'touch-editor-save').tap();
   await page.waitForSelector('[data-testid="touch-editor"][data-open="0"]', { state: 'attached', timeout: 15000 });
   assert.equal(await q(page, 'pause-menu').getAttribute('data-aside'), '0', 'the menu is back');
-  const file = await savedWhere(page, (f) => f['version'] === 5 && f['touch']?.buttons?.attack !== undefined && f['touch']?.scale === 1.2, 'the place was saved');
+  const file = await savedWhere(page, (f) => f['version'] === 7 && f['touch']?.buttons?.attack !== undefined && f['touch']?.scale === 1.2, 'the place was saved');
   assert.deepEqual(Object.keys(file['touch'].buttons), ['attack'], 'only the button that was moved');
   assert.equal(file['touch'].opacity, 0.7);
   assert.ok(Math.abs(file['touch'].buttons.attack.x * 844 - moved.cx) < 1.5, `at the place it was left (${file['touch'].buttons.attack.x * 844} ≈ ${moved.cx})`);

@@ -232,6 +232,21 @@ export class AudioEngine {
     this.sync();
   }
 
+  /**
+   * Both ears hear the same (docs/PROMPT26-LOG.md F2.6): the last node before the speakers takes ONE channel (the stereo picture is folded into it by the rules of the speakers' downmix, the left and the right added at the same
+   * level) and the speakers are given it twice. For someone who hears with one ear, or through one earphone, nothing of the picture is left out of it.
+   */
+  setMono(on: boolean): void {
+    this.mono = on;
+    if (this.nodes) this.foldToMono(this.nodes.makeup);
+  }
+
+  private mono = false;
+  private foldToMono(node: AudioNode): void {
+    node.channelCountMode = this.mono ? 'explicit' : 'max';
+    node.channelCount = this.mono ? 1 : 2;
+  }
+
   /** The page went to the background (or came back): the context is frozen, with every sound where it was, and thawed. */
   setHidden(hidden: boolean): void {
     const ctx = this.ctx;
@@ -331,6 +346,7 @@ export class AudioEngine {
     limiter.connect(makeup);
     makeup.connect(ctx.destination);
     if (analyser) makeup.connect(analyser);
+    this.foldToMono(makeup);
     return { master, limiter, makeup, worldGate, sfx, ui, ambience, music, stinger, duck, colour, reverbSfx, reverbAmbience, reverbIn, reverbOut, analyser };
   }
 

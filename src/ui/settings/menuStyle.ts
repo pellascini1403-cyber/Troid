@@ -1,5 +1,6 @@
 import { cssHex, PALETTE } from '@/presentation/palette';
 import { mapCss } from '../map/mapStyle';
+import { scaledType } from '@/ui/typeScale';
 
 const STYLE_ID = 'troid-menu-style';
 export const rgba = (hex: number, a: number): string => `rgba(${(hex >> 16) & 255},${(hex >> 8) & 255},${hex & 255},${a})`;
@@ -202,6 +203,6 @@ export function ensureMenuStyle(doc: Document): void {
   if (doc.getElementById(STYLE_ID)) return;
   const style = doc.createElement('style');
   style.id = STYLE_ID;
-  style.appendChild(doc.createTextNode(menuCss()));
+  style.appendChild(doc.createTextNode(scaledType(menuCss())));
   doc.head.appendChild(style);
 }

@@ -30,17 +30,17 @@ describe('loading', () => {
     const storage = new MemoryStorage();
     const store = new SettingsStore(storage, { defaults: () => defaultsFor({ reducedMotion: true }) });
     const s = await store.load();
-    expect(s.accessibility).toEqual({ reduceFlashes: true, reduceShake: true, hudScale: 1 });
+    expect(s.accessibility).toEqual({ reduceFlashes: true, reduceShake: true, hudScale: 1, textScale: 1, toggleCrouch: false, monoAudio: false });
     expect(storage.keys()).toEqual([]);
     expect(defaultsFor({ reducedMotion: false })).toEqual(defaultSettings());
   });
 
   it('…but never over what the player saved: a game that was set to flash and shake stays so on a system that asks for less', async () => {
     const storage = new MemoryStorage();
-    await storage.set(KEY, serializeSettings({ ...defaultSettings(), language: 'es', accessibility: { reduceFlashes: false, reduceShake: false, hudScale: 1.2 } }));
+    await storage.set(KEY, serializeSettings({ ...defaultSettings(), language: 'es', accessibility: { reduceFlashes: false, reduceShake: false, hudScale: 1.2, textScale: 1, toggleCrouch: false, monoAudio: false } }));
     const store = new SettingsStore(storage, { defaults: () => defaultsFor({ reducedMotion: true }) });
     const s = await store.load();
-    expect(s.accessibility).toEqual({ reduceFlashes: false, reduceShake: false, hudScale: 1.2 });
+    expect(s.accessibility).toEqual({ reduceFlashes: false, reduceShake: false, hudScale: 1.2, textScale: 1, toggleCrouch: false, monoAudio: false });
     expect(s.language).toBe('es');
   });
 
@@ -95,7 +95,7 @@ describe('loading', () => {
 
   it('a value from a LATER game is not read, not overwritten silently: it is kept aside and the defaults are used', async () => {
     const storage = new MemoryStorage();
-    const future = '{"version":7,"language":"fr","hologram":true}';
+    const future = '{"version":8,"language":"fr","hologram":true}';
     await storage.set(KEY, future);
     const store = new SettingsStore(storage);
     expect(await store.load()).toEqual(defaultSettings());

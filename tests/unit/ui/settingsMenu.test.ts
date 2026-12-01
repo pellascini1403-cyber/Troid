@@ -8,7 +8,7 @@ import type { KeyMap } from '@/input/remap';
 import { DEFAULT_AUDIO_LEVELS, type AudioLevels } from '@/presentation/audioMix';
 import { QUALITY_SETTINGS, type QualitySetting } from '@/presentation/viewport';
 import { FRAME_RATES, type FrameRate } from '@/presentation/frameRate';
-import { defaultSettings, HUD_SCALE_LIMITS, type AccessibilitySettings, type TouchSettings } from '@/save/SettingsData';
+import { defaultSettings, HUD_SCALE_LIMITS, TEXT_SCALE_LIMITS, type AccessibilitySettings, type TouchSettings } from '@/save/SettingsData';
 import { languageName, SettingsMenu, type SettingsMenuHost, type SettingsScreen } from '@/ui/settings/SettingsMenu';
 import { TOUCH_ART } from '@/ui/touch/art';
 import { computeTouchLayout } from '@/ui/touch/layout';
@@ -658,8 +658,34 @@ describe('settings menu', () => {
       expect(q(host, 'settings-accessibility').textContent).toContain('125%');
     });
 
+    it('the size of the text is a slider from 100 % to 150 %, reported live, and says so in both languages (docs/PROMPT26-LOG.md F2.6)', () => {
+      menu.open();
+      const size = q(host, 'settings-text-size') as HTMLInputElement;
+      expect([size.min, size.max, size.value]).toEqual([String(TEXT_SCALE_LIMITS.min), String(TEXT_SCALE_LIMITS.max), '1']);
+      input('settings-text-size', '1.5');
+      expect(calls).toEqual(['access:{"textScale":1.5}']);
+      expect(q(host, 'settings-accessibility').textContent).toContain('150%');
+      expect(q(host, 'settings-accessibility').textContent).toContain('Tamaño del texto');
+      tr.setLocale('en');
+      expect(q(host, 'settings-accessibility').textContent).toContain('Text size');
+    });
+
+    it('crouching with a press and mono sound are two more switches: off until chosen, reported as they are pressed, explained in both languages', () => {
+      menu.open();
+      for (const id of ['settings-crouch-toggle', 'settings-mono']) expect([q(host, id).getAttribute('role'), q(host, id).getAttribute('aria-checked')], id).toEqual(['switch', 'false']);
+      q(host, 'settings-crouch-toggle').click();
+      q(host, 'settings-mono').click();
+      expect(calls).toEqual(['access:{"toggleCrouch":true}', 'access:{"monoAudio":true}']);
+      expect([q(host, 'settings-crouch-toggle').getAttribute('aria-checked'), q(host, 'settings-mono').getAttribute('aria-checked')]).toEqual(['true', 'true']);
+      expect(q(host, 'settings-crouch-toggle-note').textContent).toContain('en lugar de mantener la tecla');
+      expect(q(host, 'settings-mono-note').textContent).toContain('un solo canal');
+      tr.setLocale('en');
+      expect(q(host, 'settings-crouch-toggle-note').textContent).toContain('instead of holding the key');
+      expect(q(host, 'settings-mono-note').textContent).toContain('one channel');
+    });
+
     it('shows the choices already made when it opens', () => {
-      state.accessibility = { reduceFlashes: true, reduceShake: false, hudScale: 1.2 };
+      state.accessibility = { reduceFlashes: true, reduceShake: false, hudScale: 1.2, textScale: 1, toggleCrouch: false, monoAudio: false };
       menu.open();
       expect(q(host, 'settings-flashes').getAttribute('aria-checked')).toBe('true');
       expect(q(host, 'settings-shake').getAttribute('aria-checked')).toBe('false');

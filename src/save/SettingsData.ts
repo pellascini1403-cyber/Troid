@@ -12,9 +12,10 @@ import { DEFAULT_SLOT, sanitizeSlot } from './SaveSlots';
  * the quality profile, the remapped keys and the position of the touch controls; version 3 (docs/PROMPT14-LOG.md) adds the saved game being played (`slot`) and the
  * accessibility choices (fewer flashes, no camera shake, the size of the HUD); version 4 (docs/PROMPT15-LOG.md) lets the player place each touch button where they like (the side and the two
  * offsets of version 2 become the position of every button); version 5 (docs/PROMPT18-LOG.md) gives the sound its three other volumes — the music, the effects and the ambience — under the general one; version 6
- * (docs/PROMPT26-LOG.md F2.4) adds the frame rate (60, or 30 as a battery saver). Each one came with a migration, the day it existed.
+ * (docs/PROMPT26-LOG.md F2.4) adds the frame rate (60, or 30 as a battery saver); version 7 (F2.6) adds three accessibility choices: the size of the text of the interface, crouching by a press instead of a hold, and mono sound.
+ * Each one came with a migration, the day it existed.
  */
-export const SETTINGS_VERSION = 6;
+export const SETTINGS_VERSION = 7;
 
 /** The volumes the player chooses, each 0 (silence) … 1: the general one and one for each kind of sound. */
 export type VolumeSettings = AudioLevels;
@@ -50,6 +51,12 @@ export interface AccessibilitySettings {
   reduceShake: boolean;
   /** The size of the HUD (the portrait, the life, the magic and the bottles) relative to its design: 1 = as designed. */
   hudScale: number;
+  /** The size of the text of the interface — the menus, the notices, the map — relative to its design: 1 = as designed (F2.6). */
+  textScale: number;
+  /** Crouching is a press that goes on until the next one, not a key held down (F2.6). */
+  toggleCrouch: boolean;
+  /** Both ears hear the same: the stereo picture of the sound is folded into one channel (F2.6). */
+  monoAudio: boolean;
 }
 
 export interface SettingsData {
@@ -82,6 +89,10 @@ export const VOLUME_LIMITS = { master: AUDIO_LEVEL_LIMITS, music: AUDIO_LEVEL_LI
 /** The HUD is never smaller than 85 % of its design (the numbers on it would stop being legible) nor bigger than 135 % (it would take the corner of a small phone). */
 export const HUD_SCALE_LIMITS = { min: 0.85, max: 1.35 } as const;
 
+/** The text of the interface is never smaller than designed (it is already 11 px in places) nor bigger than one and a half times: past that the panels of the menu stop fitting a phone held sideways (F2.6). The menu offers three sizes of it. */
+export const TEXT_SCALE_LIMITS = { min: 1, max: 1.5 } as const;
+export const TEXT_SCALES = [1, 1.25, 1.5] as const;
+
 export function defaultSettings(): SettingsData {
   return {
     version: SETTINGS_VERSION,
@@ -91,7 +102,7 @@ export function defaultSettings(): SettingsData {
     keys: {},
     touch: { scale: 1, opacity: 1, buttons: {} },
     slot: DEFAULT_SLOT,
-    accessibility: { reduceFlashes: false, reduceShake: false, hudScale: 1 },
+    accessibility: { reduceFlashes: false, reduceShake: false, hudScale: 1, textScale: 1, toggleCrouch: false, monoAudio: false },
     frameRate: DEFAULT_FRAME_RATE,
   };
 }
@@ -163,6 +174,9 @@ export function repairSettings(raw: unknown): SettingsData {
       reduceFlashes: a['reduceFlashes'] === true,
       reduceShake: a['reduceShake'] === true,
       hudScale: limited(a['hudScale'], HUD_SCALE_LIMITS.min, HUD_SCALE_LIMITS.max, base.accessibility.hudScale),
+      textScale: tidy(limited(a['textScale'], TEXT_SCALE_LIMITS.min, TEXT_SCALE_LIMITS.max, base.accessibility.textScale)),
+      toggleCrouch: a['toggleCrouch'] === true,
+      monoAudio: a['monoAudio'] === true,
     },
     frameRate: sanitizeFrameRate(r['frameRate']),
   };
@@ -181,6 +195,7 @@ export type Migration = (data: Record<string, unknown>) => Record<string, unknow
  *    design's places; one who did gets their three buttons on the same side and as far in and up as they had them, worked out on the reference screen of the design (844 × 390).
  *  - 4 → 5 (docs/PROMPT18-LOG.md): the music, the effects and the ambience get a volume of their own (at the defaults); the general volume the player had chosen is kept as it was.
  *  - 5 → 6 (docs/PROMPT26-LOG.md F2.4): the frame rate arrives at 60, which is what every game before it drew at; everything version 5 held is kept as it was.
+ *  - 6 → 7 (F2.6): the size of the text (as designed), crouching by a hold and stereo sound arrive as every game before them had them; the accessibility choices version 6 held are kept as they were.
  */
 export const SETTINGS_MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: (data) => ({ ...data, version: 2, volume: { master: 0.8 }, quality: 'auto', keys: {}, touch: { ...record(data['touch']), side: 'right', offsetX: 0, offsetY: 0 } }),
@@ -191,6 +206,7 @@ export const SETTINGS_MIGRATIONS: Readonly<Record<number, Migration>> = {
   },
   4: (data) => ({ ...data, version: 5, volume: { ...DEFAULT_AUDIO_LEVELS, ...record(data['volume']) } }),
   5: (data) => ({ ...data, version: 6, frameRate: DEFAULT_FRAME_RATE }),
+  6: (data) => ({ ...data, version: 7, accessibility: { ...record(data['accessibility']), textScale: 1, toggleCrouch: false, monoAudio: false } }),
 };
 
 /**

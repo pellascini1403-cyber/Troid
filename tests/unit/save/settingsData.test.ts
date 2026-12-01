@@ -13,14 +13,14 @@ const touch = (over: Record<string, unknown> = {}) => ({ scale: 1, opacity: 1, b
 const BUTTON = (x: number, y: number, scale = 1) => ({ x, y, scale });
 /** What a block of buttons on the left, half way in and a quarter of the way up (the golden files of versions 2 and 3) is, button by button, on the reference screen of the design (844 × 390). */
 const LEFT_HALF_IN_QUARTER_UP = { attack: BUTTON(0.1437, 0.7076), dash: BUTTON(0.2598, 0.7997), ability: BUTTON(0.2139, 0.6852) };
-const ACCESS = { reduceFlashes: false, reduceShake: false, hudScale: 1 } as const;
+const ACCESS = { reduceFlashes: false, reduceShake: false, hudScale: 1, textScale: 1, toggleCrouch: false, monoAudio: false } as const;
 /** The volumes a settings file of before the sound had: the general one it held, the rest at their defaults. */
 const VOLUME = (master = DEFAULT_AUDIO_LEVELS.master) => ({ ...DEFAULT_AUDIO_LEVELS, master });
 
 describe('defaults and repair', () => {
   it('the defaults: no language chosen (follow the device), the general volume at 80 % and the music under the effects, the balanced quality, no key changed and the touch controls as designed', () => {
-    expect(defaultSettings()).toEqual({ version: 6, language: null, volume: { master: 0.8, music: 0.7, sfx: 0.9, ambience: 0.8 }, quality: 'auto', keys: {}, touch: touch(), slot: 1, accessibility: ACCESS, frameRate: 60 });
-    expect(SETTINGS_VERSION).toBe(6);
+    expect(defaultSettings()).toEqual({ version: 7, language: null, volume: { master: 0.8, music: 0.7, sfx: 0.9, ambience: 0.8 }, quality: 'auto', keys: {}, touch: touch(), slot: 1, accessibility: ACCESS, frameRate: 60 });
+    expect(SETTINGS_VERSION).toBe(7);
   });
 
   it('each default is a fresh object: changing one never changes the next', () => {
@@ -55,7 +55,7 @@ describe('defaults and repair', () => {
 
   it('the accessibility choices: a flag is on only when it is exactly `true`, and the size of the HUD is held to what the screen offers (85–135 %)', () => {
     expect(HUD_SCALE_LIMITS).toEqual({ min: 0.85, max: 1.35 });
-    expect(repairSettings({ accessibility: { reduceFlashes: true, reduceShake: true, hudScale: 1.2 } }).accessibility).toEqual({ reduceFlashes: true, reduceShake: true, hudScale: 1.2 });
+    expect(repairSettings({ accessibility: { reduceFlashes: true, reduceShake: true, hudScale: 1.2, textScale: 1, toggleCrouch: false, monoAudio: false } }).accessibility).toEqual({ reduceFlashes: true, reduceShake: true, hudScale: 1.2, textScale: 1, toggleCrouch: false, monoAudio: false });
     for (const bad of ['true', 1, 'yes', null, [], {}]) expect(repairSettings({ accessibility: { reduceFlashes: bad, reduceShake: bad } }).accessibility, String(bad)).toEqual(ACCESS);
     expect(repairSettings({ accessibility: { hudScale: 9 } }).accessibility.hudScale).toBe(1.35);
     expect(repairSettings({ accessibility: { hudScale: 0.1 } }).accessibility.hudScale).toBe(0.85);
@@ -130,7 +130,7 @@ describe('defaults and repair', () => {
 
 describe('parsing what was stored', () => {
   it('a valid value of the current version gives the same settings', () => {
-    const s = { version: 6, language: 'es', volume: { master: 0.5, music: 0.3, sfx: 1, ambience: 0 }, quality: 'low', keys: { attack: 'KeyF' }, touch: touch({ scale: 1.1, opacity: 0.6, buttons: { attack: BUTTON(0.15, 0.7, 1.2), dash: BUTTON(0.3, 0.8) } }), slot: 3, accessibility: { reduceFlashes: true, reduceShake: false, hudScale: 1.1 }, frameRate: 30 };
+    const s = { version: 7, language: 'es', volume: { master: 0.5, music: 0.3, sfx: 1, ambience: 0 }, quality: 'low', keys: { attack: 'KeyF' }, touch: touch({ scale: 1.1, opacity: 0.6, buttons: { attack: BUTTON(0.15, 0.7, 1.2), dash: BUTTON(0.3, 0.8) } }), slot: 3, accessibility: { reduceFlashes: true, reduceShake: false, hudScale: 1.1, textScale: 1, toggleCrouch: false, monoAudio: false }, frameRate: 30 };
     expect(parseSettings(JSON.stringify(s))).toEqual(s);
   });
 
@@ -145,7 +145,7 @@ describe('parsing what was stored', () => {
   });
 
   it('what cannot be trusted at all is `null`: not JSON, not an object, no integer version, or a version from a LATER game', () => {
-    for (const bad of ['', '{', 'null', '[]', '"es"', '3', '{}', '{"version":"1"}', '{"version":1.5}', '{"version":0}', '{"version":7,"language":"es"}', '{"version":99}']) {
+    for (const bad of ['', '{', 'null', '[]', '"es"', '3', '{}', '{"version":"1"}', '{"version":1.5}', '{"version":0}', '{"version":8,"language":"es"}', '{"version":99}']) {
       expect(parseSettings(bad), bad).toBeNull();
     }
   });
@@ -157,18 +157,18 @@ describe('parsing what was stored', () => {
 });
 
 describe('migrations', () => {
-  it('version 1 → 2 (S30) → 3 → 4 → 5 → 6: the golden file of version 1 keeps what it held and gets everything new with its defaults', () => {
-    expect(Object.keys(SETTINGS_MIGRATIONS)).toEqual(['1', '2', '3', '4', '5']);
+  it('version 1 → 2 (S30) → 3 → 4 → 5 → 6 → 7: the golden file of version 1 keeps what it held and gets everything new with its defaults', () => {
+    expect(Object.keys(SETTINGS_MIGRATIONS)).toEqual(['1', '2', '3', '4', '5', '6']);
     const golden = readFileSync(new URL('./golden/settings.v1.json', import.meta.url), 'utf8');
     expect(JSON.parse(golden).version).toBe(1);
-    expect(parseSettings(golden)).toEqual({ version: 6, language: 'es', volume: VOLUME(), quality: 'auto', keys: {}, touch: touch({ scale: 1.2, opacity: 0.8 }), slot: 1, accessibility: ACCESS, frameRate: 60 });
+    expect(parseSettings(golden)).toEqual({ version: 7, language: 'es', volume: VOLUME(), quality: 'auto', keys: {}, touch: touch({ scale: 1.2, opacity: 0.8 }), slot: 1, accessibility: ACCESS, frameRate: 60 });
   });
 
-  it('version 2 → 3 → 4 → 5 → 6: the golden file of version 2 keeps every field it held; the game it was playing is the first slot (where every save made so far lives), no accessibility choice is on, and its block of buttons (the left, half way in, a quarter up) is the place of each button', () => {
+  it('version 2 → 3 → 4 → 5 → 6 → 7: the golden file of version 2 keeps every field it held; the game it was playing is the first slot (where every save made so far lives), no accessibility choice is on, and its block of buttons (the left, half way in, a quarter up) is the place of each button', () => {
     const golden = readFileSync(new URL('./golden/settings.v2.json', import.meta.url), 'utf8');
     expect(JSON.parse(golden).version).toBe(2);
     expect(parseSettings(golden)).toEqual({
-      version: 6,
+      version: 7,
       language: 'en',
       volume: VOLUME(0.35),
       quality: 'high',
@@ -180,18 +180,18 @@ describe('migrations', () => {
     });
   });
 
-  it('version 3 → 4 (docs/PROMPT15-LOG.md) → 5 → 6: the golden file of version 3 keeps every field; its block of buttons becomes the place of each of the three, worked out on the reference screen of the design', () => {
+  it('version 3 → 4 (docs/PROMPT15-LOG.md) → 5 → 6 → 7: the golden file of version 3 keeps every field; its block of buttons becomes the place of each of the three, worked out on the reference screen of the design', () => {
     const golden = readFileSync(new URL('./golden/settings.v3.json', import.meta.url), 'utf8');
     expect(JSON.parse(golden).version).toBe(3);
     expect(parseSettings(golden)).toEqual({
-      version: 6,
+      version: 7,
       language: 'en',
       volume: VOLUME(0.35),
       quality: 'high',
       keys: { attack: 'KeyF', dash: 'KeyG' },
       touch: touch({ scale: 1.2, opacity: 0.8, buttons: LEFT_HALF_IN_QUARTER_UP }),
       slot: 2,
-      accessibility: { reduceFlashes: true, reduceShake: true, hudScale: 1.2 },
+      accessibility: { reduceFlashes: true, reduceShake: true, hudScale: 1.2, textScale: 1, toggleCrouch: false, monoAudio: false },
       frameRate: 60,
     });
   });
@@ -224,14 +224,14 @@ describe('migrations', () => {
     const golden = readFileSync(new URL('./golden/settings.v4.json', import.meta.url), 'utf8');
     expect(JSON.parse(golden).version).toBe(4);
     expect(parseSettings(golden)).toEqual({
-      version: 6,
+      version: 7,
       language: 'es',
       volume: VOLUME(0.6),
       quality: 'low',
       keys: { jump: 'KeyH' },
       touch: { scale: 1.1, opacity: 0.7, buttons: { attack: BUTTON(0.12, 0.74, 1.25), dash: BUTTON(0.27, 0.84), ability: BUTTON(0.2, 0.62, 0.8) } },
       slot: 3,
-      accessibility: { reduceFlashes: false, reduceShake: true, hudScale: 1.1 },
+      accessibility: { reduceFlashes: false, reduceShake: true, hudScale: 1.1, textScale: 1, toggleCrouch: false, monoAudio: false },
       frameRate: 60,
     });
   });
@@ -246,34 +246,63 @@ describe('migrations', () => {
     const golden = readFileSync(new URL('./golden/settings.v5.json', import.meta.url), 'utf8');
     expect(JSON.parse(golden).version).toBe(5);
     expect(parseSettings(golden)).toEqual({
-      version: 6,
+      version: 7,
       language: 'es',
       volume: { master: 0.6, music: 0.35, sfx: 0.95, ambience: 0 },
       quality: 'low',
       keys: { jump: 'KeyH' },
       touch: { scale: 1.1, opacity: 0.7, buttons: { attack: BUTTON(0.12, 0.74, 1.25), dash: BUTTON(0.27, 0.84), ability: BUTTON(0.2, 0.62, 0.8) } },
       slot: 3,
-      accessibility: { reduceFlashes: false, reduceShake: true, hudScale: 1.1 },
+      accessibility: { reduceFlashes: false, reduceShake: true, hudScale: 1.1, textScale: 1, toggleCrouch: false, monoAudio: false },
       frameRate: 60,
     });
   });
 
-  it('a golden file of version 6 pins the current format: every field of every section, the 30 a second a player chose among them', () => {
+  it('version 6 → 7 (docs/PROMPT26-LOG.md F2.6): the golden file of version 6 keeps every field, the 30 a second a player chose and the accessibility choices they had; the size of the text, crouching by a hold and stereo sound arrive as they always were', () => {
     const golden = readFileSync(new URL('./golden/settings.v6.json', import.meta.url), 'utf8');
-    const s = parseSettings(golden);
-    expect(s).toEqual({
-      version: 6,
+    expect(JSON.parse(golden).version).toBe(6);
+    expect(parseSettings(golden)).toEqual({
+      version: 7,
       language: 'es',
       volume: { master: 0.6, music: 0.35, sfx: 0.95, ambience: 0 },
       quality: 'low',
       keys: { jump: 'KeyH' },
       touch: { scale: 1.1, opacity: 0.7, buttons: { attack: BUTTON(0.12, 0.74, 1.25), dash: BUTTON(0.27, 0.84), ability: BUTTON(0.2, 0.62, 0.8) } },
       slot: 3,
-      accessibility: { reduceFlashes: false, reduceShake: true, hudScale: 1.1 },
+      accessibility: { reduceFlashes: false, reduceShake: true, hudScale: 1.1, textScale: 1, toggleCrouch: false, monoAudio: false },
+      frameRate: 30,
+    });
+  });
+
+  it('a golden file of version 7 pins the current format: every field of every section, the three new accessibility choices among them', () => {
+    const golden = readFileSync(new URL('./golden/settings.v7.json', import.meta.url), 'utf8');
+    const s = parseSettings(golden);
+    expect(s).toEqual({
+      version: 7,
+      language: 'es',
+      volume: { master: 0.6, music: 0.35, sfx: 0.95, ambience: 0 },
+      quality: 'low',
+      keys: { jump: 'KeyH' },
+      touch: { scale: 1.1, opacity: 0.7, buttons: { attack: BUTTON(0.12, 0.74, 1.25), dash: BUTTON(0.27, 0.84), ability: BUTTON(0.2, 0.62, 0.8) } },
+      slot: 3,
+      accessibility: { reduceFlashes: false, reduceShake: true, hudScale: 1.1, textScale: 1.25, toggleCrouch: true, monoAudio: true },
       frameRate: 30,
     });
     expect(JSON.parse(serializeSettings(s!))).toEqual(JSON.parse(golden)); // and writing it gives the same file
     expect(serializeSettings(s!)).toBe(golden.trim());
+  });
+
+  it('the new accessibility choices are repaired: a size inside 100–150 % (anything else is the design size or the nearest limit), and the two switches are on only when they are `true`', () => {
+    const acc = (a: unknown) => parseSettings(JSON.stringify({ version: 7, accessibility: a }))!.accessibility;
+    expect(acc({ textScale: 1.25 }).textScale).toBe(1.25);
+    expect(acc({ textScale: 5 }).textScale).toBe(1.5);
+    expect(acc({ textScale: 0.2 }).textScale).toBe(1);
+    for (const bad of ['1.5', null, true, {}, Number.NaN]) expect(acc({ textScale: bad }).textScale, JSON.stringify(bad)).toBe(1);
+    for (const bad of ['true', 1, null, 'yes', {}]) {
+      expect(acc({ toggleCrouch: bad }).toggleCrouch, JSON.stringify(bad)).toBe(false);
+      expect(acc({ monoAudio: bad }).monoAudio, JSON.stringify(bad)).toBe(false);
+    }
+    expect(acc({ toggleCrouch: true, monoAudio: true })).toMatchObject({ toggleCrouch: true, monoAudio: true });
   });
 
   it('the frame rate is 30 or 60 and nothing else: whatever else was stored is the full rate, and 30 survives a round trip', () => {

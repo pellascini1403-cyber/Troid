@@ -4,6 +4,7 @@ import type { Translator } from '@/i18n/translator';
 import { cssHex, PALETTE } from '@/presentation/palette';
 import { createIcon, iconForKind } from '../icons';
 import { NO_INSETS, type Insets } from '../touch/layout';
+import { scaledType } from '@/ui/typeScale';
 
 /** How the prompt tells the touch layer that a finger touched the icon (the touch source owns every finger). */
 export interface PromptPointerSink {
@@ -93,7 +94,7 @@ export class InteractionPrompt {
     if (!doc.getElementById(STYLE_ID)) {
       const style = doc.createElement('style');
       style.id = STYLE_ID;
-      style.appendChild(doc.createTextNode(promptCss()));
+      style.appendChild(doc.createTextNode(scaledType(promptCss())));
       doc.head.appendChild(style);
     }
     this.root = doc.createElement('div');

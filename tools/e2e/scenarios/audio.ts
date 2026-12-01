@@ -267,6 +267,20 @@ async function sounds(ctx: Ctx): Promise<string> {
     assert.equal((await audioOf(page)).engine.voices, 0, `${id}: and ends (no voice is left)`);
   }
   const peak = (id: string): number => heard[id]!.peak;
+  // The meter is read by polling, from the page, while the machine also draws the game in software: on a loaded runner a poll can miss the few milliseconds in which a short sound peaks (a footstep is a tenth of a second). A peak is only ever
+  // UNDER-read, never over-read, so when the order of the mix looks inverted (a footstep over a blow) the sounds involved are measured again — up to twice — and the highest peak of each is kept: a real inversion survives that, a missed poll does not.
+  const inverted = (): boolean =>
+    !(peak('hero.step.stone') < peak('hero.slash.1') && peak('ui.tap') < peak('hit.heavy') && peak('hero.slash.1') < peak('hero.hurt.heavy') * 1.2 && peak('hit.light') < peak('hit.heavy') * 1.3);
+  for (let again = 0; again < 2 && inverted(); again++) {
+    for (const id of ['hero.step.stone', 'hero.slash.1', 'ui.tap', 'hit.heavy', 'hero.hurt.heavy', 'hit.light']) {
+      await page.evaluate('window.__quiet = { n: 0 }');
+      assert.equal(await play(page, id), true, `${id} starts again`);
+      const again1 = await listen(page, Math.min(1800, INDEX.sounds[id]!.variants[0]!.seconds * 1000 + 200));
+      await hush(page, 12000);
+      const was = heard[id]!;
+      heard[id] = { peak: Math.max(was.peak, again1.peak), rmsMax: Math.max(was.rmsMax, again1.rmsMax), rmsMean: Math.max(was.rmsMean, again1.rmsMean), n: was.n + again1.n };
+    }
+  }
   for (const id of KINDS) {
     assert.ok(peak(id) > 0.004, `${id} is heard (peak ${db(peak(id)).toFixed(1)} dBFS)`);
     assert.ok(peak(id) <= 1, `${id} does not clip (peak ${peak(id).toFixed(3)})`);
@@ -1046,10 +1060,13 @@ async function playedGame(ctx: Ctx): Promise<string> {
        knockback: { x: 0, y: 0 }, stun: 0, hitStop: 0, shake: 0, facing: 1, alreadyHit: new Set() });`,
   );
   m = await mark();
+  // the quiet of the fall lasts 2.4 s of GAME time, and the scene steps the game in leaps: it is watched for from inside the page, every 20 ms of real time, from before the blow — not hoped for at the moment a poll from outside happens to look
+  await page.evaluate(`window.__sawQuiet = false; window.__quietWatch = setInterval(() => { const a = window.__troid.audio(); if (a && a.music.current === null) window.__sawQuiet = true; }, 20);`);
   await until('the Warden falls', m, (h) => has(h, /^boss\.death$/), 40, 2);
   await ctx.step(80); // the delay of the victory is game time (1.1 s)
   await until('the victory', m, (h) => has(h, /^stinger\.victory$/), 200, 10);
-  await waitAudio(page, `a.music.current === null`, 10000); // the room goes quiet for the fall…
+  await page.waitForFunction('window.__sawQuiet === true', undefined, { timeout: 10000, polling: 20 }); // the room goes quiet for the fall…
+  await page.evaluate('clearInterval(window.__quietWatch)');
   await ctx.step(200); // …and the calm comes back after it
   await waitAudio(page, `a.music.current === 'sanctum'`, 30000);
   said.push('the Warden (wake, its own piece, wind-up, strike, fall, silence, victory, the calm back)');

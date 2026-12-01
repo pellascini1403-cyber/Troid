@@ -5,6 +5,7 @@ import type { Translator } from '@/i18n/translator';
 import { cssHex, PALETTE } from '@/presentation/palette';
 import { touchFrame, type Insets } from '../touch/layout';
 import { AbilityNoticeModel } from './abilityNoticeModel';
+import { scaledType } from '@/ui/typeScale';
 
 const STYLE_ID = 'troid-ability-style';
 const rgba = (hex: number, a: number): string => `rgba(${(hex >> 16) & 255},${(hex >> 8) & 255},${hex & 255},${a})`;
@@ -77,7 +78,7 @@ export class AbilityNotice {
     if (!doc.getElementById(STYLE_ID)) {
       const style = doc.createElement('style');
       style.id = STYLE_ID;
-      style.appendChild(doc.createTextNode(css()));
+      style.appendChild(doc.createTextNode(scaledType(css())));
       doc.head.appendChild(style);
     }
     this.root = doc.createElement('div');

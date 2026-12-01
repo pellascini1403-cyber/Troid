@@ -35,6 +35,10 @@ export class InputManager {
   private readonly deviceOf = new Map<string, InputDevice>();
   private readonly modeOf = new Map<string, AxisMode>();
   private lastDevice: InputDevice = 'keyboard';
+  /** Crouching as a press that stays until the next one, not a key held down (docs/PROMPT26-LOG.md F2.6). */
+  private toggleCrouch = false;
+  private crouchLatched = false;
+  private downWas = false;
   private readonly frame: InputFrame = createInputFrame();
   /** The slot a HUD icon asked for (−1: none, "the next ready one"); read and cleared by the next `sample()`. */
   private bottleSlotRequest = -1;
@@ -104,6 +108,17 @@ export class InputManager {
     if ((x !== 0 || y !== 0) && this.deviceOf.has(source)) this.lastDevice = this.deviceOf.get(source) as InputDevice;
   }
 
+  /**
+   * With it on, a press of "down" (a key, the stick pushed down, the touch gesture) crouches and stays crouched until the next press: the finger need not stay on the key. It is done HERE, before the frame is made, so the simulation sees
+   * the same `move.y` it always did and nothing in it knows about the option. "Up" and a jump stand the hero up; a window that loses focus (`releaseAll`) lets go of it as it lets go of every key.
+   */
+  setToggleCrouch(on: boolean): void {
+    if (this.toggleCrouch === on) return;
+    this.toggleCrouch = on;
+    this.crouchLatched = false;
+    this.downWas = false;
+  }
+
   isHeld(action: Action): boolean {
     return (this.held.get(action)?.size ?? 0) > 0;
   }
@@ -116,6 +131,8 @@ export class InputManager {
   }
 
   releaseAll(): void {
+    this.crouchLatched = false;
+    this.downWas = false;
     for (const source of new Set([...this.held.values()].flatMap((s) => [...s]))) this.releaseSource(source);
     for (const a of this.axisList) a.x = a.y = 0;
   }
@@ -147,6 +164,13 @@ export class InputManager {
     }
     f.move.x = clamp(dx, -1, 1);
     f.move.y = clamp(dy, -1, 1);
+    if (this.toggleCrouch) {
+      const down = f.move.y < -0.5;
+      if (down && !this.downWas) this.crouchLatched = !this.crouchLatched;
+      this.downWas = down;
+      if (f.move.y > 0.5 || this.pressedLatch.has('jump')) this.crouchLatched = false;
+      f.move.y = this.crouchLatched ? -1 : Math.max(0, f.move.y);
+    }
 
     f.jumpHeld = this.isHeld('jump');
     f.jumpPressed = this.pressedLatch.has('jump');

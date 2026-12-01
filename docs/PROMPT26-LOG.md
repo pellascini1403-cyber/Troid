@@ -22,7 +22,7 @@ Dos precisiones que el encargo no hacía, y que se dicen aquí para no arrastrar
 | F1.3 `leech_bite` | P2-4 | ✅ §5 |
 | F2.4 Modo de 30 FPS | P2-7 | ✅ §6 |
 | F2.5 Sonido con mando | P2-8 | ✅ §7 |
-| F2.6 Accesibilidad | P2-9 | ◻ |
+| F2.6 Accesibilidad | P2-9 | ✅ §8 |
 | F3.7 Arena piloto | P2-5 | ◻ |
 | F4.8 Cobertura de `Game2D`, `Renderer2D` y laboratorios | P2-11 | ◻ |
 | F4.9 `vite` y `happy-dom` | P2-14 | ◻ |
@@ -172,3 +172,34 @@ Un navegador deja sonar a una página solo tras un **gesto de la persona** —un
 `soundHint.test.ts` (la regla: solo mando, solo bloqueado, solo con volumen), `soundNotice.test.ts` (DOM: cerrada hasta que se pide, estado cortés, dos idiomas, sin botón), el reparto de catálogos de las superposiciones (`catalogs.test.ts`) y la **sección K de la escena `audio`**, contra el *build* de producción: con un navegador que **rechaza** el intento (el gancho `refuseSoundUnlock` hace de él: el Chromium sin cabeza no rechaza, una página sin tocar suena ahí) el mando se usa, el sonido sigue bloqueado y no se crea ningún contexto, **la línea sale con el texto correcto**, una tecla despierta el sonido y la línea se va; con un navegador que **deja** pasar el intento, el sonido despierta solo y la línea nunca sale; con el volumen en cero, tampoco. `docs/img/prompt26`: la captura de la línea sobre el juego.
 
 **Lo que no se pudo ver:** qué hace un navegador de verdad con un botón de mando (las versiones de Chrome, Firefox y Safari lo tratan de forma distinta y cambian); el intento de despertar es inofensivo donde se rechaza (un contexto suspendido y un aviso del navegador en la consola) y útil donde se acepta.
+
+## 8. F2.6 · Accesibilidad (P2-9) — ✅ lo que se podía hacer y comprobar aquí
+
+El plan decía, **por orden de coste**: el tamaño de texto global; el alternar en lugar de mantener; los avisos de peligro con forma y no solo con color; un filtro de daltonismo. Antes de añadir nada se miró qué había (`reduceFlashes`, `reduceShake`, `hudScale`, la remapa de teclas, el editor de botones táctiles, cuatro volúmenes) para no repetirlo, y se auditó el resto de lo que pedía el encargo (contraste, legibilidad, información solo sonora, información solo de color). **La versión 7 del guardado de ajustes** (migración 6 → 7: llegan con lo que todo juego anterior tenía, archivo de oro `settings.v7.json`) lleva tres opciones nuevas:
+
+### 8.1 Tamaño del texto (100 % – 150 %)
+
+Un solo número en la página, `--tz`, llega a **todo el texto de la interfaz** —los menús, los avisos, el mapa, los rótulos—: cada parte de la interfaz pasa su estilo por `scaledType` (`src/ui/typeScale.ts`), que convierte `font-size: 13px` en `calc(13px * var(--tz, 1))`, y lo que está escrito en `rem` (casi todo el menú) sigue a la raíz, cuyo tamaño se pone como **porcentaje** (`150 %`: la base sigue siendo el tamaño que la persona tiene en su propio navegador, que un número fijo de píxeles pisaría). Un estilo nuevo lo recibe pasando por `scaledType`; la prueba `typeScale.test.ts` falla si queda un tamaño en píxeles sin escalar en los estilos del menú y de los avisos. **Fuera de esto** queda el HUD, cuyas placas son imágenes de tamaño fijo y tiene su propia escala (`hudScale`).
+
+- **Comprobado en el navegador** (escena `accessibility`, ampliada): al 150 % el mismo texto del menú pasa de 11,8 a 17,8 px (×1,5 exacto); se guarda; vuelve tras recargar y la página arranca ya con él.
+- **Y que no se rompe nada con el texto grande** (escena `readable`, con una pasada nueva al 150 %): todas las pantallas del menú (mapa, controles, sonido, ajustes, partidas, perfil) en **los dos idiomas**, en escritorio y en un teléfono de lado, **sin un solo texto cortado** (`fitAudit`), con **todos los contrastes** (WCAG 4,5 : 1 y 3 : 1) y la letra más pequeña ≥ 11 px.
+- La pantalla de ajustes **ya no cabe sin desplazarse** ni en una ventana alta (lleva los fotogramas y tres opciones más y el marco del menú mide como mucho 660 px): la prueba que decía lo contrario («en una ventana alta cabe entera») se cambió por la que importa —**el degradado que avisa de que hay más debajo es verdad en cada tamaño de ventana**—, no se subió ningún límite.
+
+### 8.2 «Agacharse con un toque» (alternar en lugar de mantener)
+
+Agacharse era la única acción que exigía **mantener** una tecla (el salto se mantiene para llegar más alto, pero un toque ya salta). Con la opción, **un toque en «abajo»** —tecla, palanca del mando hacia abajo, gesto táctil: son el mismo eje— agacha y **sigue agachado hasta el siguiente toque**; «arriba», un salto o una ventana que pierde el foco lo levantan. **Está hecho en la capa de entradas** (`InputManager.sample`), antes de construir el cuadro de entrada: la simulación recibe el mismo `move.y` de siempre y no sabe que la opción existe, así que **ninguna regla ni ninguna duración cambia** (el grabado y la repetición de una partida siguen siendo teclas mantenidas, y la prueba de que cada tick de `fullrun` es uno que un teclado puede pulsar no se toca). Pruebas: `inputManager.test.ts` (6 nuevas: el comportamiento, el repetido de tecla que no parpadea, lo que lo suelta, pad y táctil, que no toca otros ejes) y la escena `accessibility`, **con el teclado real** (S abajo y arriba: sigue agachado; otra vez: se levanta).
+
+### 8.3 Sonido mono
+
+Para quien oye con un oído o con un solo auricular: el último nodo antes de los altavoces recibe **un canal** (`channelCountMode: 'explicit'`, `channelCount: 1`: la imagen estéreo se pliega con la mezcla de los altavoces) y los altavoces lo reciben dos veces. No cambia **cuánto suena** cada sonido (prueba) y vale para un sonido que llega después de que la persona lo eligiera (la elección se guarda y se aplica al crear el contexto). Pruebas de motor con el contexto de pruebas (4) y la opción en el menú; **no se pudo oír** (la mezcla se verificó con medidores, no con oídos).
+
+### 8.4 Lo auditado y no cambiado (con su razón)
+
+- **Información que solo da el sonido:** se repasó cada familia de señales sonoras de `AudioDirector` (los 36 eventos de la simulación que hacen ruido) contra su correlato visual. Los gestos fallidos (`skill:denied`, `bottle:denied`) tienen respuesta en el HUD (`magicDenied`, `bottlesDenied`); el aviso de una criatura, el del guardián y el golpe tienen su animación; las puertas, los santuarios y las habilidades nuevas tienen su aviso escrito. **Lo único que es solo sonido es lo que pasa fuera de la imagen** (el aviso de una criatura que no se ve), y no puede dañar a la heroína sin entrar en ella (el cuerpo a cuerpo necesita cercanía; los proyectiles se ven). Un indicador de borde de pantalla para eso es un candidato (P3), no una carencia de lo jugable. **No se construyeron subtítulos de sonido**: no hay información jugable que solo ellos den.
+- **Información que solo da el color:** se miró con la emulación de deficiencias de visión del propio Chromium (`Emulation.setEmulatedVisionDeficiency`: protanopía, deuteranopía, tritanopía, acromatopsia) —`docs/img/prompt26/vision_lava.jpg`—: la lava, el peligro más importante de la segunda mitad, **sigue siendo la banda más clara y con dibujo** en las cuatro (en acromatopsia es una banda blanca con textura sobre un suelo oscuro); la vida y la magia se distinguen por **icono y posición** además de por color (corazón / espiral, arriba / abajo). Por eso **no se añadió un filtro de daltonismo**: no hay nada que el color solo diga, y un filtro sobre el lienzo entero cuesta GPU en un teléfono para corregir lo que no falla. (La escena del jefe de la misma toma no pilló el aviso de la lluvia de rocas: no se afirma nada sobre él con esta prueba; sus avisos son columnas y carriles con forma.)
+- **Reducir los efectos:** `reduceFlashes` y `reduceShake` ya existen (y una página que pide «menos movimiento» arranca con ambas); no se añadió otro interruptor.
+- **Contraste y legibilidad:** `readable` ya mide contraste y letra mínima en todas las pantallas; ahora también al 150 %.
+- **Lector de pantalla:** el juego no es jugable con uno (es un lienzo); las partes DOM —menús, avisos— llevan `role`/`aria` (el aviso del sonido es un `status` cortés), y eso es todo lo que se afirma.
+- **El zoom del navegador** sigue impedido por el *viewport* (`user-scalable=no`, propio de un juego de lienzo): su compensación es ahora el tamaño del texto y el del HUD.
+
+**Lo que no se pudo ver:** a una persona con baja visión, con un solo oído o con movilidad reducida jugando con estas opciones, ni un lector de pantalla real. Arranque en frío: 198 216 → 198 579 B (+363 B: tres campos del guardado, el pliegue del estilo, el retén del agachado y la aplicación de las opciones); 2 125 B antes de la reserva.

@@ -84,6 +84,7 @@ import { FrameCap } from './frameCap';
 import { GameLoop } from './GameLoop';
 import type { FrameRate } from '@/presentation/frameRate';
 import { SOUND_RETRY_MS, soundHintWanted } from '@/presentation/soundHint';
+import { applyTextScale } from '@/ui/typeScale';
 import { CURTAIN_TIMEOUT_MS, curtainUp, liftCurtain, wantsCurtain, type CurtainReason } from './curtain';
 import { TICK_RATE } from '@/core/time';
 import { afterIdle } from './dom';
@@ -293,6 +294,9 @@ export class Game2D {
   ) {
     this.settings = settings;
     this.frameCap = new FrameCap(settings.value.frameRate);
+    // what the player chose for the interface and the controls is in force from the first frame (a change made later goes through `applyAccessibility`)
+    applyTextScale(document, settings.value.accessibility.textScale);
+    this.input.setToggleCrouch(settings.value.accessibility.toggleCrouch);
     this.governor = options.adaptive ? new QualityGovernor() : null;
     this.arrival = new ArrivalGate({ maxWaitMs: options.arrivalWait ?? ARRIVAL.maxWaitMs, warmFrames: ARRIVAL.warmFrames });
     this.bindings = applyKeyMap(DEFAULT_BINDINGS, settings.value.keys);
@@ -569,6 +573,7 @@ export class Game2D {
           return;
         }
         this.audio = audio;
+        audio.setMono(this.settings.value.accessibility.monoAudio); // a sound that arrives after the player chose mono starts mono
         if (this.menuOpen) audio.setPaused(true); // a menu that was opened before the sound arrived
       }).catch((err: unknown) => {
         this.audioRequest = null;
@@ -1368,6 +1373,9 @@ export class Game2D {
     this.effects?.screen?.setCalm(a.reduceFlashes);
     if (a.reduceShake) this.camera.clearTrauma();
     this.touchControls.setHudScale(a.hudScale);
+    applyTextScale(document, a.textScale); // (the one number every size of text in the interface is multiplied by)
+    this.input.setToggleCrouch(a.toggleCrouch);
+    this.audio?.setMono(a.monoAudio);
     this.layoutUi();
   }
 

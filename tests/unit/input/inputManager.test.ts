@@ -174,3 +174,81 @@ describe('InputManager', () => {
     expect(input.abilityPressed).toBe(false);
   });
 });
+
+describe('InputManager: crouching with a press (docs/PROMPT26-LOG.md F2.6)', () => {
+  const moveY = (input: InputManager): number => input.sample().move.y;
+
+  it('off (the default), "down" is a key held: crouched while it is down, and only then', () => {
+    const input = make();
+    input.setAction('kb', 'down', true);
+    expect([moveY(input), moveY(input)]).toEqual([-1, -1]);
+    input.setAction('kb', 'down', false);
+    expect(moveY(input)).toBe(0);
+  });
+
+  it('on, one press crouches and the hero stays crouched with the key up; the next press stands them again', () => {
+    const input = make();
+    input.setToggleCrouch(true);
+    input.setAction('kb', 'down', true);
+    expect(moveY(input), 'pressed: crouched').toBe(-1);
+    input.setAction('kb', 'down', false);
+    expect([moveY(input), moveY(input), moveY(input)], 'key up: still crouched').toEqual([-1, -1, -1]);
+    input.setAction('kb', 'down', true);
+    expect(moveY(input), 'pressed again: standing').toBe(0);
+    input.setAction('kb', 'down', false);
+    expect(moveY(input)).toBe(0);
+  });
+
+  it('a key held down is one press, not a press at every tick (key repeat does not flicker the crouch)', () => {
+    const input = make();
+    input.setToggleCrouch(true);
+    input.setAction('kb', 'down', true);
+    expect([moveY(input), moveY(input), moveY(input), moveY(input)]).toEqual([-1, -1, -1, -1]);
+  });
+
+  it('a jump, "up" or a window that loses focus stand the hero up; so does turning the option off', () => {
+    const input = make();
+    input.setToggleCrouch(true);
+    const crouch = (): void => {
+      input.setAction('kb', 'down', true);
+      input.sample();
+      input.setAction('kb', 'down', false);
+    };
+    crouch();
+    expect(moveY(input)).toBe(-1);
+    input.setAction('kb', 'jump', true);
+    expect(moveY(input), 'a jump').toBe(0);
+    input.setAction('kb', 'jump', false);
+    crouch();
+    input.setAction('kb', 'up', true);
+    expect(moveY(input), '"up" stands them up and is still "up"').toBe(1);
+    input.setAction('kb', 'up', false);
+    expect(moveY(input), 'and they stay standing').toBe(0);
+    crouch();
+    input.releaseAll();
+    expect(moveY(input), 'focus lost').toBe(0);
+    crouch();
+    input.setToggleCrouch(false);
+    expect(moveY(input), 'option off').toBe(0);
+  });
+
+  it('works the same for a pad (the stick pushed down) and for the touch gesture: they are the same axis', () => {
+    const input = make();
+    input.setToggleCrouch(true);
+    input.setAxis('pad', 0, -1);
+    expect(moveY(input)).toBe(-1);
+    input.setAxis('pad', 0, 0);
+    expect(moveY(input), 'stick back to the middle: still crouched').toBe(-1);
+    input.setAxis('pad', 0, -1);
+    expect(moveY(input), 'pushed down again: standing').toBe(0);
+  });
+
+  it('never touches the horizontal axis or what the hero does with the other buttons', () => {
+    const input = make();
+    input.setToggleCrouch(true);
+    input.setAction('kb', 'right', true);
+    input.setAction('kb', 'attack', true);
+    const f = input.sample();
+    expect([f.move.x, f.move.y, f.attackHeld]).toEqual([1, 0, true]);
+  });
+});

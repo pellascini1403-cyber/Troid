@@ -161,9 +161,10 @@ export const accessibility: Scenario = {
     await waitFor(page, hintAgrees, 'the page to take note of the size of the window');
     fadeIsTrue(await scrollArea(page), 'on the desktop window of 1280 × 720');
     await page.setViewportSize({ width: 1280, height: 960 });
-    await waitFor(page, `window.innerHeight === 960 && document.querySelector('[data-testid="settings-screen"] .settings-body').dataset.more === '0'`, 'the page to notice that the window grew');
-    const roomy = await scrollArea(page);
-    assert.deepEqual([roomy.more, roomy.masked, roomy.room], ['0', false, 0], `on a tall desktop window the whole screen fits: nothing to scroll to, no fade (${JSON.stringify(roomy)})`);
+    await waitFor(page, `window.innerHeight === 960`, 'the page to notice that the window grew');
+    await waitFor(page, hintAgrees, 'the page to take note that the window grew');
+    // (the screen of settings has grown with the frame rate and the new accessibility choices — F2.4, F2.6 — and is longer than the panel of the pause menu even in a tall window: it scrolls, and the fade must say so, truthfully, at every size)
+    fadeIsTrue(await scrollArea(page), 'on a tall desktop window of 1280 × 960');
     await page.setViewportSize({ width: 1280, height: 720 });
     await waitFor(page, `window.innerHeight === 720`, 'the window to be back to 1280 × 720');
     await waitFor(page, hintAgrees, 'the page to take note that the window shrank again');
@@ -332,6 +333,49 @@ export const accessibility: Scenario = {
     assert.equal(await attr(page, 'hud', 'data-calm'), '1', 'while the flashes stay calm, as it was left');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-    console.log('  accessibility: no camera shake (and the shake it had stops) · fewer flashes (the white rectangle of the HUD does not stretch and nothing of it blinks, the glow of a vial drunk and the wave of light of a real heal softened, the pulses of the screen, kept across a rebuild of the effects) · interface size (the HUD, the pause button and the touch buttons make way) · saved, kept after a reload, reversible · a system that asks for less motion starts the game calm, and the player\'s own choice wins');
+    // ================================================================================================ F2.6 (docs/PROMPT26-LOG.md): the size of the text, crouching by a press, mono sound — through the menu, kept, and really doing it
+    await ctx.open('new=1', { width: 1280, height: 720, dpr: 1 });
+    page = ctx.page;
+    await ready(page);
+    const fontPx = (id: string): Promise<number> => q(page, id).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    await openSettings(page);
+    const note = 'settings-quality-note';
+    const small = await fontPx(note);
+    assert.ok(small >= 10 && small <= 16, `the design size of a note of the menu (${small}px)`);
+    await setRange(page, 'settings-text-size', 1.5);
+    const big = await fontPx(note);
+    assert.ok(Math.abs(big - small * 1.5) < 0.8, `at 150 % the same text is a half bigger (${small}px → ${big}px)`);
+    assert.equal(await page.evaluate("document.documentElement.style.getPropertyValue('--tz')"), '1.5', 'one number on the page does it');
+    await savedAccessibility(page, (a) => a['textScale'] === 1.5, 'the size of the text was saved');
+    await ctx.shot('c-01-text-150');
+    await q(page, 'settings-crouch-toggle').click();
+    await q(page, 'settings-mono').click();
+    await savedAccessibility(page, (a) => a['toggleCrouch'] === true && a['monoAudio'] === true, 'both switches were saved');
+    await closeMenu(page);
+    // …and crouching really is a press now: S down and up, the hero stays crouched; S again, they stand (the real keyboard, the loop in real time)
+    await page.evaluate('window.__troid.resume()');
+    await page.waitForTimeout(600);
+    assert.equal((await ctx.state()).crouched, false, 'standing');
+    await page.keyboard.down('KeyS');
+    await page.waitForTimeout(250);
+    await page.keyboard.up('KeyS');
+    await page.waitForTimeout(400);
+    assert.equal((await ctx.state()).crouched, true, 'the key is up and the hero is still crouched');
+    await page.keyboard.down('KeyS');
+    await page.waitForTimeout(250);
+    await page.keyboard.up('KeyS');
+    await page.waitForTimeout(500);
+    assert.equal((await ctx.state()).crouched, false, 'the next press stands them up');
+    // …after a reload: all three come back, and the page begins with them
+    await page.reload();
+    await ready(page);
+    assert.equal(await page.evaluate("document.documentElement.style.getPropertyValue('--tz')"), '1.5', 'the next visit starts with the big text');
+    await openSettings(page);
+    assert.equal(await attr(page, 'settings-crouch-toggle', 'aria-checked'), 'true');
+    assert.equal(await attr(page, 'settings-mono', 'aria-checked'), 'true');
+    assert.equal(await page.evaluate("document.querySelector('[data-testid=\"settings-text-size\"]').value"), '1.5');
+    await closeMenu(page);
+
+    console.log('  accessibility: the size of the text (150 % is a half bigger, kept) · crouching by a press · mono sound · no camera shake (and the shake it had stops) · fewer flashes (the white rectangle of the HUD does not stretch and nothing of it blinks, the glow of a vial drunk and the wave of light of a real heal softened, the pulses of the screen, kept across a rebuild of the effects) · interface size (the HUD, the pause button and the touch buttons make way) · saved, kept after a reload, reversible · a system that asks for less motion starts the game calm, and the player\'s own choice wins');
   },
 };

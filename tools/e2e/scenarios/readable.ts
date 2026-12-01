@@ -107,6 +107,31 @@ export const readable: Scenario = {
     await waitFor(page, `document.querySelector('[data-testid="rotate-notice"]')?.dataset.open === '1'`, 'the notice is up');
     await audit(page, 'en · portrait · notice', '[data-testid="rotate-notice"]');
 
+    // ================================================================================================ the text at 150 % (docs/PROMPT26-LOG.md F2.6): the same screens, nothing cut, every contrast kept, on the desktop and on the phone held sideways
+    const BIG = JSON.stringify({ version: 7, language: 'en', quality: 'auto', volume: {}, keys: {}, slot: 1, touch: {}, frameRate: 60, accessibility: { reduceFlashes: false, reduceShake: false, hudScale: 1, textScale: 1.5, toggleCrouch: false, monoAudio: false } });
+    const big = async (context: import('playwright-core').BrowserContext): Promise<void> => {
+      await context.addInitScript(`if (!localStorage.getItem('troid.settings')) localStorage.setItem('troid.settings', ${JSON.stringify(BIG)});`);
+    };
+    for (const [label, window, query, screens] of [
+      ['desktop', DESKTOP, 'new=1', [['pause-controls', 'controls'], ['pause-sound', 'sound'], ['pause-settings', 'settings'], ['pause-saves', 'saves'], ['pause-profile', 'profile']]],
+      ['phone', PHONE, 'touch=1&new=1', [['pause-settings', 'settings'], ['pause-sound', 'sound']]],
+    ] as const) {
+      for (const lang of ['en', 'es']) {
+        await ctx.open(`${query}&lang=${lang}`, { ...window, prepare: big });
+        page = ctx.page;
+        assert.equal(await page.evaluate("document.documentElement.style.getPropertyValue('--tz')"), '1.5', `${label}: the page really is at 150 %`);
+        await q(page, 'pause-button').click();
+        await page.waitForSelector('[data-testid="pause-menu"][data-open="1"]', { timeout: 15000 });
+        await audit(page, `${lang} · ${label} · 150% · map`, '[data-testid="pause-menu"]');
+        for (const [entry, screen] of screens) {
+          await q(page, entry).click();
+          await screenIs(page, screen);
+          await page.waitForTimeout(250);
+          await audit(page, `${lang} · ${label} · 150% · ${screen}`, '[data-testid="pause-menu"]');
+        }
+      }
+    }
+
     console.log(`  readable: ${seen.join(' · ')}`);
   },
 };

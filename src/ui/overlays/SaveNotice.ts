@@ -2,6 +2,7 @@ import type { Translator } from '@/i18n/translator';
 import { cssHex, PALETTE } from '@/presentation/palette';
 import { touchFrame, type Insets } from '../touch/layout';
 import { NoticeModel, type NoticeKind } from './saveNoticeModel';
+import { scaledType } from '@/ui/typeScale';
 
 const STYLE_ID = 'troid-notice-style';
 const rgba = (hex: number, a: number): string => `rgba(${(hex >> 16) & 255},${(hex >> 8) & 255},${hex & 255},${a})`;
@@ -53,7 +54,7 @@ export class SaveNotice {
     if (!doc.getElementById(STYLE_ID)) {
       const style = doc.createElement('style');
       style.id = STYLE_ID;
-      style.appendChild(doc.createTextNode(noticeCss()));
+      style.appendChild(doc.createTextNode(scaledType(noticeCss())));
       doc.head.appendChild(style);
     }
     this.root = doc.createElement('div');

@@ -10,7 +10,7 @@ import { FRAME_RATES, type FrameRate } from '@/presentation/frameRate';
 import type { QualitySetting } from '@/presentation/viewport';
 import { ensureMenuStyle } from './menuStyle';
 import { ScrollHint } from './scrollHint';
-import { HUD_SCALE_LIMITS, TOUCH_LIMITS, VOLUME_LIMITS, type AccessibilitySettings, type TouchSettings } from '@/save/SettingsData';
+import { HUD_SCALE_LIMITS, TEXT_SCALE_LIMITS, TOUCH_LIMITS, VOLUME_LIMITS, type AccessibilitySettings, type TouchSettings } from '@/save/SettingsData';
 import { TouchPreview, type TouchPreviewData } from '../touch/TouchPreview';
 
 /** What the menu needs from the game, and nothing more: it reads values, reports a choice, and asks to close. */
@@ -138,6 +138,9 @@ export class SettingsMenu {
   private readonly flashes: HTMLButtonElement;
   private readonly shake: HTMLButtonElement;
   private readonly hudSize: HTMLInputElement;
+  private readonly textSize: HTMLInputElement;
+  private readonly crouchToggle: HTMLButtonElement;
+  private readonly monoToggle: HTMLButtonElement;
   private readonly outputs = new Map<HTMLInputElement, HTMLOutputElement>();
   /** The controls screen: what each device's controls do (read-only lists, rebuilt from the bindings in force) and the body that holds them with the settings of each device. */
   private readonly refs: Record<'keyboard' | 'gamepad' | 'touch', HTMLElement>;
@@ -254,6 +257,9 @@ export class SettingsMenu {
     this.flashes = this.toggle(doc, el, access, 'settings.reduceFlashes', 'settings.reduceFlashesNote', 'settings-flashes', (on) => host.setAccessibility({ reduceFlashes: on }));
     this.shake = this.toggle(doc, el, access, 'settings.reduceShake', 'settings.reduceShakeNote', 'settings-shake', (on) => host.setAccessibility({ reduceShake: on }));
     this.hudSize = this.slider(doc, el, access, 'settings.hudSize', 'settings-hud-size', HUD_SCALE_LIMITS, (value) => host.setAccessibility({ hudScale: value })).input;
+    this.textSize = this.slider(doc, el, access, 'settings.textSize', 'settings-text-size', TEXT_SCALE_LIMITS, (value) => host.setAccessibility({ textScale: value })).input;
+    this.crouchToggle = this.toggle(doc, el, access, 'settings.toggleCrouch', 'settings.toggleCrouchNote', 'settings-crouch-toggle', (on) => host.setAccessibility({ toggleCrouch: on }));
+    this.monoToggle = this.toggle(doc, el, access, 'settings.monoAudio', 'settings.monoAudioNote', 'settings-mono', (on) => host.setAccessibility({ monoAudio: on }));
 
     // ---- keyboard controls ----
     this.keysSection = el('div', 'settings-section', 'settings-controls');
@@ -406,7 +412,10 @@ export class SettingsMenu {
     this.setSwitch(this.flashes, cur.accessibility.reduceFlashes);
     this.setSwitch(this.shake, cur.accessibility.reduceShake);
     this.hudSize.value = String(cur.accessibility.hudScale);
-    for (const input of [this.size, this.opacity, this.hudSize]) {
+    this.textSize.value = String(cur.accessibility.textScale);
+    this.setSwitch(this.crouchToggle, cur.accessibility.toggleCrouch);
+    this.setSwitch(this.monoToggle, cur.accessibility.monoAudio);
+    for (const input of [this.size, this.opacity, this.hudSize, this.textSize]) {
       const out = this.outputs.get(input);
       if (out) out.textContent = percent(Number(input.value));
     }

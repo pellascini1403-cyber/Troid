@@ -4,6 +4,7 @@ import { DisposableStore } from '@/core/lifecycle';
 import type { Translator } from '@/i18n/translator';
 import { cssHex, PALETTE } from '@/presentation/palette';
 import { createIcon } from '../icons';
+import { scaledType } from '@/ui/typeScale';
 
 const STYLE_ID = 'troid-rotate-style';
 const rgba = (hex: number, a: number): string => `rgba(${(hex >> 16) & 255},${(hex >> 8) & 255},${hex & 255},${a})`;
@@ -45,7 +46,7 @@ export class RotateNotice {
     if (!doc.getElementById(STYLE_ID)) {
       const style = doc.createElement('style');
       style.id = STYLE_ID;
-      style.appendChild(doc.createTextNode(rotateCss()));
+      style.appendChild(doc.createTextNode(scaledType(rotateCss())));
       doc.head.appendChild(style);
     }
     this.root = doc.createElement('div');

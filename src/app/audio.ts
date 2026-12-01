@@ -42,6 +42,8 @@ export interface AudioSystem {
   setLevel(category: AudioCategory, level: number): void;
   /** The four levels in force. */
   levels(): AudioLevels;
+  /** Both ears hear the same: the stereo picture folded into one channel (F2.6). */
+  setMono(on: boolean): void;
   /** Lets the browser make sound (call it from a gesture of the person). */
   unlock(): void;
   /** The state of the sound engine, or `silent` for a page that makes no sound at all (what the line that says why there is no sound reads: F2.5). */
@@ -119,6 +121,7 @@ export async function createAudio(o: AudioOptions): Promise<AudioSystem> {
     setLevel: (category, level) => void levels.set(category, level),
     levels: () => levels.snapshot(),
     unlock: () => undefined,
+    setMono: () => undefined,
     state: () => 'silent',
     play: () => false,
     warm: () => Promise.resolve(),
@@ -212,6 +215,7 @@ export async function createAudio(o: AudioOptions): Promise<AudioSystem> {
     setLevel: (category, level) => void levels.set(category, level),
     levels: () => levels.snapshot(),
     unlock,
+    setMono: (on) => engine.setMono(on),
     state: () => engine.state,
     play: (request) => engine.play(request),
     warm: async (groups) => {
