@@ -95,7 +95,7 @@ describe('loading', () => {
 
   it('a value from a LATER game is not read, not overwritten silently: it is kept aside and the defaults are used', async () => {
     const storage = new MemoryStorage();
-    const future = '{"version":6,"language":"fr","hologram":true}';
+    const future = '{"version":7,"language":"fr","hologram":true}';
     await storage.set(KEY, future);
     const store = new SettingsStore(storage);
     expect(await store.load()).toEqual(defaultSettings());

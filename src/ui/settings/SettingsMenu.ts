@@ -6,6 +6,7 @@ import type { ControlInput, ControlsReference } from '@/input/controlsReference'
 import { keyLabel } from '@/input/glyphs';
 import { assignKey, effectiveKeys, REMAPPABLE, type KeyMap, type Remappable } from '@/input/remap';
 import { AUDIO_CATEGORIES, type AudioCategory, type AudioLevels } from '@/presentation/audioMix';
+import { FRAME_RATES, type FrameRate } from '@/presentation/frameRate';
 import type { QualitySetting } from '@/presentation/viewport';
 import { ensureMenuStyle } from './menuStyle';
 import { ScrollHint } from './scrollHint';
@@ -20,12 +21,14 @@ export interface SettingsMenuHost {
   touchAvailable(): boolean;
   /** Is there a keyboard whose keys can be changed? (A phone that never saw one does not offer them.) */
   keyboardAvailable(): boolean;
-  current(): { language: string; volume: AudioLevels; quality: QualitySetting; keys: KeyMap; touch: TouchSettings; accessibility: AccessibilitySettings };
+  current(): { language: string; volume: AudioLevels; quality: QualitySetting; frameRate: FrameRate; keys: KeyMap; touch: TouchSettings; accessibility: AccessibilitySettings };
   /** The controls as they are now (the bindings in force), for the reference list of the controls screen. */
   reference(): ControlsReference;
   setLanguage(language: string): void;
   setVolume(category: AudioCategory, level: number): void;
   setQuality(quality: QualitySetting): void;
+  /** 60 pictures a second or 30 (the simulation runs at 60 Hz either way: it is a battery saver, not a difficulty). */
+  setFrameRate(rate: FrameRate): void;
   /** The whole map of keys (the menu works out the swaps and the refusals; the game applies and saves what it is given). */
   setKeys(keys: KeyMap): void;
   setTouch(patch: Partial<TouchSettings>): void;
@@ -72,6 +75,7 @@ const ACTION_LABELS: Readonly<Record<Remappable, string>> = {
   down: 'action.crouch',
 };
 const QUALITY_LABELS: Readonly<Record<QualitySetting, string>> = { auto: 'settings.qualityAuto', low: 'settings.qualityLow', high: 'settings.qualityHigh' };
+const FRAME_RATE_LABELS: Readonly<Record<FrameRate, string>> = { 60: 'settings.frameRate60', 30: 'settings.frameRate30' };
 /** The profiles offered, in order (a test holds this to the settings' own list: the menu must not need the runtime of the renderer's module to know them). */
 const QUALITIES = ['auto', 'low', 'high'] as const satisfies readonly QualitySetting[];
 
@@ -115,6 +119,7 @@ export class SettingsMenu {
   private readonly labels = new Map<string, HTMLElement>();
   private readonly languageButtons = new Map<string, HTMLButtonElement>();
   private readonly qualityButtons = new Map<QualitySetting, HTMLButtonElement>();
+  private readonly frameRateButtons = new Map<FrameRate, HTMLButtonElement>();
   private readonly keyButtons = new Map<Remappable, HTMLButtonElement>();
   /** The four volume sliders and what each says of its level. */
   private readonly volumes: Record<AudioCategory, { input: HTMLInputElement; output: HTMLOutputElement }>;
@@ -225,6 +230,24 @@ export class SettingsMenu {
     }
     quality.append(qualityRow, this.note(doc, 'settings.qualityNote', 'settings-quality-note'));
 
+    // ---- frame rate (F2.4): the picture, not the game ----
+    const frameRate = el('div', 'settings-section', 'settings-framerate');
+    frameRate.appendChild(this.label(doc, 'settings.frameRate'));
+    const frameRateRow = el('div', 'settings-row');
+    for (const r of FRAME_RATES) {
+      const b = el('button', 'settings-button', `settings-framerate-${r}`);
+      b.type = 'button';
+      b.dataset['frameRate'] = String(r);
+      this.labels.set(FRAME_RATE_LABELS[r], b);
+      listen(this.store, b, 'click', () => {
+        host.setFrameRate(r);
+        this.refresh();
+      });
+      this.frameRateButtons.set(r, b);
+      frameRateRow.appendChild(b);
+    }
+    frameRate.append(frameRateRow, this.note(doc, 'settings.frameRateNote', 'settings-framerate-note'));
+
     // ---- accessibility: each choice changes something the game really does ----
     const access = el('div', 'settings-section', 'settings-accessibility');
     access.appendChild(this.label(doc, 'settings.accessibility'));
@@ -307,7 +330,7 @@ export class SettingsMenu {
     this.hint = this.store.add(new ScrollHint(body));
     // the controls screen is laid out by `placeGroups` (the device in use first); the single panel keeps the keys and the touch layout, in that order
     const parts: HTMLElement[] =
-      this.screen === 'sound' ? [volume] : this.screen === 'settings' ? [language, quality, access] : this.screen === 'controls' ? [this.controlsBody] : [language, volume, quality, access, this.keysSection, this.touchSection];
+      this.screen === 'sound' ? [volume] : this.screen === 'settings' ? [language, quality, frameRate, access] : this.screen === 'controls' ? [this.controlsBody] : [language, volume, quality, frameRate, access, this.keysSection, this.touchSection];
     body.append(...parts);
     panel.append(this.title, body, this.resume);
     this.root.appendChild(panel);
@@ -364,6 +387,7 @@ export class SettingsMenu {
     }
     this.volumeStatus.style.display = cur.volume.master > 0 ? 'none' : '';
     for (const [q, b] of this.qualityButtons) b.setAttribute('aria-pressed', q === cur.quality ? 'true' : 'false');
+    for (const [r, b] of this.frameRateButtons) b.setAttribute('aria-pressed', r === cur.frameRate ? 'true' : 'false');
     this.keysSection.style.display = this.host.keyboardAvailable() ? '' : 'none';
     const eff = effectiveKeys(cur.keys);
     for (const [action, b] of this.keyButtons) {

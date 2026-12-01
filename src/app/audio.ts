@@ -44,6 +44,8 @@ export interface AudioSystem {
   levels(): AudioLevels;
   /** Lets the browser make sound (call it from a gesture of the person). */
   unlock(): void;
+  /** The state of the sound engine, or `silent` for a page that makes no sound at all (what the line that says why there is no sound reads: F2.5). */
+  state(): 'locked' | 'running' | 'suspended' | 'unsupported' | 'closed' | 'silent';
   /** Plays a sound of the manifest by id (the tests and the development tools). */
   play(request: PlayRequest): boolean;
   /** Fetches and decodes groups of sounds ahead of need, and lets go of them again (they stay in memory for the grace period): a loading screen could use it; the tests do. Never rejects. */
@@ -117,6 +119,7 @@ export async function createAudio(o: AudioOptions): Promise<AudioSystem> {
     setLevel: (category, level) => void levels.set(category, level),
     levels: () => levels.snapshot(),
     unlock: () => undefined,
+    state: () => 'silent',
     play: () => false,
     warm: () => Promise.resolve(),
     snapshot: () => null,
@@ -209,6 +212,7 @@ export async function createAudio(o: AudioOptions): Promise<AudioSystem> {
     setLevel: (category, level) => void levels.set(category, level),
     levels: () => levels.snapshot(),
     unlock,
+    state: () => engine.state,
     play: (request) => engine.play(request),
     warm: async (groups) => {
       await Promise.all(groups.map(async (g) => (await loader.retain(g), loader.release(g))));

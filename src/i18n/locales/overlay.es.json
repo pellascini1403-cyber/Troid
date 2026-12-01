@@ -1,6 +1,7 @@
 {
   "rotate.message": "Gira el dispositivo: el juego se juega en horizontal.",
   "rotate.play": "Jugar así",
+  "sound.locked": "Todavía sin sonido: el navegador no cuenta un botón del mando. Pulsa una tecla o toca la pantalla para activarlo.",
   "abilityNotice.title": "Nueva habilidad",
   "abilityNotice.relic": "Nueva reliquia",
   "abilityNotice.magic_attack.name": "Proyectil espiritual",

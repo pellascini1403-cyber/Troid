@@ -7,6 +7,7 @@ import type { GameSession } from '@/gameplay/GameSession';
 import type { PlayStats } from '@/gameplay/PlayStats';
 import type { KeyMap } from '@/input/remap';
 import type { AudioCategory } from '@/presentation/audioMix';
+import type { FrameRate } from '@/presentation/frameRate';
 import type { QualitySetting } from '@/presentation/viewport';
 import type { AccessibilitySettings, TouchSettings } from '@/save/SettingsData';
 import type { SettingsStore } from '@/save/SettingsStore';
@@ -49,6 +50,7 @@ export interface MenuDeps {
     language(language: string): void;
     volume(category: AudioCategory, level: number): void;
     quality(quality: QualitySetting): void;
+    frameRate(rate: FrameRate): void;
     keys(keys: KeyMap): void;
     touch(patch: Partial<TouchSettings>): void;
     accessibility(patch: Partial<AccessibilitySettings>): void;
@@ -97,12 +99,13 @@ export function createPauseMenu(d: MenuDeps): PauseMenu {
       keyboardAvailable: () => !d.touchAvailable() || d.keyboardInUse(),
       current: () => {
         const v = d.settings.value;
-        return { language: d.translator.locale, volume: { ...v.volume }, quality: v.quality, keys: { ...v.keys }, touch: { ...v.touch }, accessibility: { ...v.accessibility } };
+        return { language: d.translator.locale, volume: { ...v.volume }, quality: v.quality, frameRate: v.frameRate, keys: { ...v.keys }, touch: { ...v.touch }, accessibility: { ...v.accessibility } };
       },
       reference: () => controlsReference(d.bindings()),
       setLanguage: d.change.language,
       setVolume: d.change.volume,
       setQuality: d.change.quality,
+      setFrameRate: d.change.frameRate,
       setKeys: d.change.keys,
       setTouch: d.change.touch,
       touchPreview: d.touchPreview,

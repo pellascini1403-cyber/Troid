@@ -1056,7 +1056,62 @@ async function playedGame(ctx: Ctx): Promise<string> {
   return said.join('; ');
 }
 
-const SECTIONS = new Set((process.env['AUDIO_SECTIONS'] ?? 'A,B,C,D,E,F,G,H,I,J').split(',').map((x) => x.trim().toUpperCase()));
+// ===================================================================================================================== K · the pad alone (docs/PROMPT26-LOG.md F2.5)
+/**
+ * A browser does not count a button of a gamepad as the gesture that lets a page make sound, so a game played with the pad alone is silent and said nothing. Now: while the pad is the device in use and the sound is still locked the page asks the
+ * browser to wake it and, if the browser refuses, says in a line what to do (a key, a tap); the line goes the moment the sound wakes. THIS headless Chromium does not refuse (an untouched page runs here), so the refusal is made by the page's hook
+ * `refuseSoundUnlock`: it stands for the browser that says no to the page's own attempts and yes to a key.
+ */
+async function padAlone(ctx: Ctx): Promise<string> {
+  const lineOpen = (page: Page): Promise<string | null> => page.locator('[data-testid="sound-notice"]').getAttribute('data-open', { timeout: 15000 });
+  await ctx.open('audio=on', { ...SIZE, prepare: probed });
+  let page = ctx.page;
+  await page.waitForSelector('[data-testid="sound-notice"]', { state: 'attached', timeout: 60000 });
+  await page.evaluate('window.__troid.resume()');
+
+  // ---- a browser that refuses the page's own attempt: the pad is used, nothing wakes, the line says what to do
+  assert.equal(await lineOpen(page), '0', 'no line while nobody has used the pad');
+  assert.equal(await page.evaluate('window.__troid.refuseSoundUnlock(true)'), true);
+  await page.evaluate('window.__troid.pad.set(0, 0, [0])'); // (the A button: the pad is now the device in use)
+  await page.waitForFunction(`document.querySelector('[data-testid="sound-notice"]')?.getAttribute('data-open') === '1'`, undefined, { timeout: 15000 });
+  const text = (await page.locator('[data-testid="sound-notice"]').textContent()) ?? '';
+  assert.match(text, /botón del mando|gamepad button/, `the line says why (${text})`);
+  assert.match(text, /tecla o toca la pantalla|key or touch the screen/, `and what to do (${text})`);
+  let a = await audioOf(page);
+  assert.equal(a.engine.state, 'locked', 'the sound is still locked: the pad is not a gesture');
+  assert.equal((await probeOf(page)).contexts, 0, 'and no audible context was made');
+  await ctx.shot('k-01-no-sound-with-the-pad');
+  // …and the first key — the gesture the browser accepts — wakes it, and the line goes
+  await page.keyboard.press(UNLOCK);
+  await waitAudio(page, `a.engine.state === 'running'`, 10000);
+  await page.waitForFunction(`document.querySelector('[data-testid="sound-notice"]')?.getAttribute('data-open') === '0'`, undefined, { timeout: 10000 });
+  a = await audioOf(page);
+  assert.equal(a.engine.state, 'running', 'a key woke the sound');
+
+  // ---- a browser that lets the page wake the sound from the pad (the page's attempt gets through): the sound wakes by itself and the line never shows
+  await ctx.open('audio=on', { ...SIZE, prepare: probed });
+  page = ctx.page;
+  await page.waitForSelector('[data-testid="sound-notice"]', { state: 'attached', timeout: 60000 });
+  await page.evaluate('window.__troid.resume()');
+  assert.equal((await audioOf(page)).engine.state, 'locked', 'untouched');
+  await page.evaluate('window.__troid.pad.set(0, 0, [0])');
+  await waitAudio(page, `a.engine.state === 'running'`, 15000);
+  assert.equal(await lineOpen(page), '0', 'a pad that woke the sound never showed the line');
+
+  // ---- a player who turned the sound down to nothing is not told about it
+  await ctx.open('audio=on', { ...SIZE, prepare: probed });
+  page = ctx.page;
+  await page.waitForSelector('[data-testid="sound-notice"]', { state: 'attached', timeout: 60000 });
+  await page.evaluate('window.__troid.resume()');
+  await page.evaluate("window.__troid.setLevel('master', 0)");
+  await page.evaluate('window.__troid.refuseSoundUnlock(true)');
+  await page.evaluate('window.__troid.pad.set(0, 0, [0])');
+  await page.waitForTimeout(2500);
+  assert.equal(await lineOpen(page), '0', 'a game with the volume at nothing is silent on purpose: no line');
+  return 'the pad alone cannot wake the sound; the line says why and what to do (es/en), goes when a key wakes it, never shows where the page could wake the sound itself nor to someone who muted the game';
+}
+
+const SECTIONS = new Set((process.env['AUDIO_SECTIONS'] ?? 'A,B,C,D,E,F,G,H,I,J,K').split(',').map((x) => x.trim().toUpperCase()));
 
 export const audio: Scenario = {
   name: 'audio',
@@ -1075,6 +1130,7 @@ export const audio: Scenario = {
     await section('H', () => failing(ctx));
     await section('I', () => storm(ctx));
     await section('J', () => playedGame(ctx));
+    await section('K', () => padAlone(ctx));
     assert.equal(ctx.errors.length, 0, ctx.errors.join(' | '));
   },
 };

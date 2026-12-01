@@ -16,9 +16,10 @@ export interface LoopHooks {
   tick(): void;
   /**
    * Once per rendered frame, after the ticks. `alpha` ∈ [0,1) is how far we are between the last two
-   * simulation states (for interpolation); `realDt` is unscaled wall time (camera, VFX, UI).
+   * simulation states (for interpolation); `realDt` is unscaled wall time (camera, VFX, UI); `timeMs` is the timestamp of the animation frame
+   * (what a frame cap is asked about: drawing is the frame's business, simulating is the loop's).
    */
-  frame(alpha: number, realDt: number): void;
+  frame(alpha: number, realDt: number, timeMs: number): void;
   /**
    * A tick or a frame threw: `streak` frames in a row have. The loop has skipped it and asks for the next one — a frame that fails is not the end of the game, and a loop that stopped asking would leave the last picture on a
    * screen that answers nothing. Whoever is told can say it and stop the loop (`stop()`) when it is plain that it will not recover. Without one, the error is left for the browser to report once the next frame is asked for.
@@ -85,7 +86,7 @@ export class GameLoop {
       if (!this.paused) {
         this.alpha = this.stepper.advance(realDt * this.timeScale, this.hooks.tick);
       }
-      this.hooks.frame(this.alpha, realDt);
+      this.hooks.frame(this.alpha, realDt, timeMs);
       this.streak = 0;
     } catch (error) {
       // the time this frame owed is dropped, not paid back in a burst once the next one works

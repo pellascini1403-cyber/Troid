@@ -6,6 +6,7 @@ import { HudView, type HudPointerSink } from '@/ui/hud/HudView';
 import { DeathOverlay } from '@/ui/overlays/DeathOverlay';
 import { RotateNotice } from '@/ui/overlays/RotateNotice';
 import { SaveNotice } from '@/ui/overlays/SaveNotice';
+import { SoundNotice } from '@/ui/overlays/SoundNotice';
 import { TransitionOverlay } from '@/ui/overlays/TransitionOverlay';
 import { InteractionPrompt } from '@/ui/prompt/InteractionPrompt';
 import { PauseButton } from '@/ui/settings/PauseButton';
@@ -29,6 +30,8 @@ export interface Overlays {
   ability: AbilityNotice;
   /** The line that asks the player to turn the device (a touch screen held upright). */
   rotate: RotateNotice;
+  /** The line that says why there is no sound (a pad alone does not wake it: F2.5). */
+  sound: SoundNotice;
 }
 
 /** What the overlays need of the game: where a finger on a bottle icon or on the interaction icon goes, what the pause button does, and the accessibility choices the HUD is made with. */
@@ -55,9 +58,10 @@ export function createOverlays(ui: HTMLElement, translator: Translator, host: Ov
     notice: new SaveNotice(ui, translator),
     ability: new AbilityNotice(ui, translator),
     rotate: new RotateNotice(ui, translator),
+    sound: new SoundNotice(ui, translator),
   };
 }
 
 export function disposeOverlays(o: Overlays): void {
-  for (const part of [o.hud, o.death, o.transition, o.arrival, o.prompt, o.pause, o.notice, o.ability, o.rotate]) part.dispose();
+  for (const part of [o.hud, o.death, o.transition, o.arrival, o.prompt, o.pause, o.notice, o.ability, o.rotate, o.sound]) part.dispose();
 }

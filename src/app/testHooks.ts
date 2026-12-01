@@ -127,6 +127,10 @@ export interface HookHost {
   failFrames(n: number): void;
   /** Every frame drawn from now on takes at least `ms` (0: back to normal): a device that cannot keep up. */
   slowFrames(ms: number): void;
+  /** The frame rate in force and how many frames the page has drawn and let go (F2.4). */
+  frameStats(): { rate: 60 | 30; drawn: number; letGo: number };
+  /** A browser that does not let the page wake the sound from where the page asks (a pad is not a gesture): `unlock()` called by the page does nothing while this is on; a key or a click still does (F2.5). */
+  refuseSoundUnlock(on: boolean): boolean;
 }
 
 const NO_EFFECTS = { particles: 0, sprites: 0, spawned: 0, dropped: 0, unplayed: 0, peakParticles: 0, poolCreated: 0 };
@@ -199,6 +203,17 @@ function hostOf(game: Game2D, shared: HookShared): HookHost {
     settleCamera: (seconds) => game.settleCamera(seconds),
     keys: () => ({ ...shared.effectiveKeys(game['settings'].value.keys) }),
     shake: (amount) => game['shake'](amount),
+    frameStats: () => game.frameStats(),
+    refuseSoundUnlock: (on) => {
+      const audio = game['audio'];
+      if (!audio) return false;
+      const keep = audio as typeof audio & { __unlock?: () => void };
+      if (on) {
+        keep.__unlock ??= audio.unlock;
+        audio.unlock = () => undefined;
+      } else if (keep.__unlock) audio.unlock = keep.__unlock;
+      return true;
+    },
     slowFrames: (ms) => {
       const renderer = game['renderer'];
       delete (renderer as { render?: unknown }).render; // (back to the prototype's own, whatever was in front of it)
@@ -311,6 +326,10 @@ export function createTestHooks(game: Game2D, shared: HookShared) {
     failFrames: (n: number) => h.failFrames(n),
     /** Test hook: every frame takes at least `ms` to draw (0 puts it back): a device that cannot keep up. */
     slowFrames: (ms: number) => h.slowFrames(ms),
+    /** Test hook (F2.4): the frame rate in force, and how many frames the page has drawn and let go since it began. */
+    frameStats: () => h.frameStats(),
+    /** Test hook (F2.5): while on, the page's own attempts to wake the sound are refused, as a browser refuses them for a pad; a real gesture (a key, a click) still wakes it. */
+    refuseSoundUnlock: (on: boolean) => h.refuseSoundUnlock(on),
     /** Test hook: the abstract gamepad, in the Gamepad API's own terms (+y of the stick is DOWN); `pressed` = held button indices. */
     pad: {
       set: (x: number, y: number, pressed: number[] = []) => {

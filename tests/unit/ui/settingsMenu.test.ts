@@ -7,6 +7,7 @@ import { controlsReference } from '@/input/controlsReference';
 import type { KeyMap } from '@/input/remap';
 import { DEFAULT_AUDIO_LEVELS, type AudioLevels } from '@/presentation/audioMix';
 import { QUALITY_SETTINGS, type QualitySetting } from '@/presentation/viewport';
+import { FRAME_RATES, type FrameRate } from '@/presentation/frameRate';
 import { defaultSettings, HUD_SCALE_LIMITS, type AccessibilitySettings, type TouchSettings } from '@/save/SettingsData';
 import { languageName, SettingsMenu, type SettingsMenuHost, type SettingsScreen } from '@/ui/settings/SettingsMenu';
 import { TOUCH_ART } from '@/ui/touch/art';
@@ -36,7 +37,7 @@ const TOUCH: TouchSettings = { scale: 1, opacity: 1, buttons: {} };
 describe('settings menu', () => {
   let host: HTMLDivElement;
   let menu: SettingsMenu;
-  let state: { language: string; volume: AudioLevels; quality: QualitySetting; keys: KeyMap; touch: TouchSettings; accessibility: AccessibilitySettings };
+  let state: { language: string; volume: AudioLevels; quality: QualitySetting; frameRate: FrameRate; keys: KeyMap; touch: TouchSettings; accessibility: AccessibilitySettings };
   let calls: string[];
   let touchAvailable: boolean;
   let keyboardAvailable: boolean;
@@ -46,7 +47,7 @@ describe('settings menu', () => {
     languages: ['es', 'en'],
     touchAvailable: () => touchAvailable,
     keyboardAvailable: () => keyboardAvailable,
-    current: () => ({ language: state.language, volume: state.volume, quality: state.quality, keys: { ...state.keys }, touch: { ...state.touch }, accessibility: { ...state.accessibility } }),
+    current: () => ({ language: state.language, volume: state.volume, quality: state.quality, frameRate: state.frameRate, keys: { ...state.keys }, touch: { ...state.touch }, accessibility: { ...state.accessibility } }),
     reference: () => controlsReference(applyKeyMap(DEFAULT_BINDINGS, state.keys)),
     setLanguage: (language) => {
       calls.push(`lang:${language}`);
@@ -60,6 +61,10 @@ describe('settings menu', () => {
     setQuality: (quality) => {
       calls.push(`quality:${quality}`);
       state.quality = quality;
+    },
+    setFrameRate: (rate) => {
+      calls.push(`frameRate:${rate}`);
+      state.frameRate = rate;
     },
     setKeys: (keys) => {
       calls.push(`keys:${JSON.stringify(keys)}`);
@@ -84,7 +89,7 @@ describe('settings menu', () => {
     document.head.innerHTML = '';
     host = document.createElement('div');
     document.body.appendChild(host);
-    state = { language: 'es', volume: { ...DEFAULT_AUDIO_LEVELS }, quality: 'auto', keys: {}, touch: { ...TOUCH }, accessibility: { ...defaultSettings().accessibility } };
+    state = { language: 'es', volume: { ...DEFAULT_AUDIO_LEVELS }, quality: 'auto', frameRate: 60, keys: {}, touch: { ...TOUCH }, accessibility: { ...defaultSettings().accessibility } };
     calls = [];
     touchAvailable = true;
     keyboardAvailable = true;
@@ -187,7 +192,7 @@ describe('settings menu', () => {
   it('reads the settings fresh every time it opens (nothing is cached in the menu)', () => {
     menu.open();
     menu.close();
-    state = { language: 'en', volume: { ...DEFAULT_AUDIO_LEVELS, master: 0.3, music: 0.2 }, quality: 'high', keys: { attack: 'KeyF' }, touch: { ...TOUCH, scale: 0.9, opacity: 0.5, buttons: { attack: { x: 0.2, y: 0.7, scale: 1 } } }, accessibility: { ...defaultSettings().accessibility } };
+    state = { language: 'en', volume: { ...DEFAULT_AUDIO_LEVELS, master: 0.3, music: 0.2 }, quality: 'high', frameRate: 30, keys: { attack: 'KeyF' }, touch: { ...TOUCH, scale: 0.9, opacity: 0.5, buttons: { attack: { x: 0.2, y: 0.7, scale: 1 } } }, accessibility: { ...defaultSettings().accessibility } };
     tr.setLocale('en');
     menu.open();
     expect(q(host, 'settings-lang-en').getAttribute('aria-pressed')).toBe('true');
@@ -333,6 +338,42 @@ describe('settings menu', () => {
       expect(q(host, 'settings-quality-note').textContent).toContain('empieza equilibrada y baja sola');
       tr.setLocale('en');
       expect(q(host, 'settings-quality-note').textContent).toContain('starts balanced and lowers itself');
+    });
+  });
+
+  describe('the frame rate (docs/PROMPT26-LOG.md F2.4)', () => {
+    it('two choices, 60 and 30 a second, in the order of the settings, with the one in force pressed, in both languages', () => {
+      menu.open();
+      const buttons = [...q(host, 'settings-framerate').querySelectorAll('button')];
+      expect(buttons.map((b) => b.dataset['frameRate'])).toEqual(FRAME_RATES.map(String));
+      expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+      expect(buttons.map((b) => b.textContent)).toEqual(['60 por segundo', '30 por segundo']);
+      tr.setLocale('en');
+      expect(buttons.map((b) => b.textContent)).toEqual(['60 per second', '30 per second']);
+    });
+
+    it('choosing one reports it and the menu shows it pressed at once; choosing the other goes back', () => {
+      menu.open();
+      q(host, 'settings-framerate-30').click();
+      expect(calls).toEqual(['frameRate:30']);
+      expect(q(host, 'settings-framerate-30').getAttribute('aria-pressed')).toBe('true');
+      expect(q(host, 'settings-framerate-60').getAttribute('aria-pressed')).toBe('false');
+      q(host, 'settings-framerate-60').click();
+      expect(calls).toEqual(['frameRate:30', 'frameRate:60']);
+    });
+
+    it('says what it is — a battery saver that changes how smooth the game looks and nothing about how it plays — in both languages', () => {
+      menu.open();
+      expect(q(host, 'settings-framerate-note').textContent).toContain('se juega exactamente igual');
+      tr.setLocale('en');
+      expect(q(host, 'settings-framerate-note').textContent).toContain('plays exactly the same');
+    });
+
+    it('is where the quality is: on the settings screen of the pause menu and in the single panel, after the quality and before the accessibility', () => {
+      menu.open();
+      const sections = [...host.querySelectorAll('.settings-section')].map((e) => e.getAttribute('data-testid'));
+      expect(sections.indexOf('settings-framerate')).toBeGreaterThan(sections.indexOf('settings-quality'));
+      expect(sections.indexOf('settings-framerate')).toBeLessThan(sections.indexOf('settings-accessibility'));
     });
   });
 

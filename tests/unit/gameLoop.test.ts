@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { FrameCap } from '@/app/frameCap';
 import { GameLoop, type FrameDriver } from '@/app/GameLoop';
+import type { FrameRate } from '@/presentation/frameRate';
 
 /** Manual frame driver: tests decide exactly when frames happen and how long they take. */
 class ManualDriver implements FrameDriver {
@@ -230,5 +232,43 @@ describe('GameLoop', () => {
       expect(() => driver.frame(16.667)).toThrow('frame broke');
       expect(driver.active, 'the loop did not die of it').toBe(1);
     });
+  });
+});
+
+describe('GameLoop and the frame cap (docs/PROMPT26-LOG.md F2.4): drawing is the frame\'s business, simulating is the loop\'s', () => {
+  it('tells the frame hook the timestamp of the animation frame it is for', () => {
+    const driver = new ManualDriver();
+    const seen: number[] = [];
+    const loop = new GameLoop({ tick: () => undefined, frame: (_a, _dt, t) => void seen.push(t) }, undefined, driver);
+    loop.start();
+    driver.frame(16.667);
+    driver.frame(16.667);
+    expect(seen).toEqual([1016.667, 1033.334]);
+  });
+
+  /** Ten seconds of a 60 Hz display with a frame hook that draws when the cap says so: the ticks the simulation took and the pictures that were made. */
+  function tenSeconds(rate: FrameRate, hz = 60): { ticks: number; drawn: number; frames: number } {
+    const driver = new ManualDriver();
+    const cap = new FrameCap(rate);
+    const out = { ticks: 0, drawn: 0, frames: 0 };
+    const loop = new GameLoop({ tick: () => void out.ticks++, frame: (_a, _dt, t) => void (out.frames++, cap.admit(t) && out.drawn++) }, undefined, driver);
+    loop.start();
+    for (let i = 0; i < hz * 10; i++) driver.frame(1000 / hz);
+    return out;
+  }
+
+  it('takes exactly the same ticks whether the page draws every frame or every second one: the simulation does not look at what is drawn', () => {
+    for (const hz of [60, 120, 144]) {
+      const full = tenSeconds(60, hz);
+      const half = tenSeconds(30, hz);
+      expect(half.ticks, `${hz} Hz`).toBe(full.ticks);
+      expect(full.drawn).toBe(full.frames);
+      expect(Math.abs(half.drawn - 300), `${hz} Hz: the pictures`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('and about 600 ticks in ten seconds, at either rate (the hero runs as fast, a blow lasts as long)', () => {
+    expect(Math.abs(tenSeconds(30).ticks - 600)).toBeLessThanOrEqual(2);
+    expect(Math.abs(tenSeconds(60).ticks - 600)).toBeLessThanOrEqual(2);
   });
 });

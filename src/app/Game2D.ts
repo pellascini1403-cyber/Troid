@@ -80,7 +80,10 @@ import { isDurable, openStorage } from './storage';
 import type { CapacitorGlobal } from './nativeStorage';
 import { browserPlatform, GameSaves } from './gameSaves';
 import type { DevTools } from './devTools';
+import { FrameCap } from './frameCap';
 import { GameLoop } from './GameLoop';
+import type { FrameRate } from '@/presentation/frameRate';
+import { SOUND_RETRY_MS, soundHintWanted } from '@/presentation/soundHint';
 import { CURTAIN_TIMEOUT_MS, curtainUp, liftCurtain, wantsCurtain, type CurtainReason } from './curtain';
 import { TICK_RATE } from '@/core/time';
 import { afterIdle } from './dom';
@@ -125,6 +128,12 @@ export class Game2D {
 
   private readonly lifecycle = new DisposableStore();
   private readonly fps = new FpsMeter();
+  /** How often the pictures are made (60 or 30: the player's choice, F2.4); the simulation does not look at it. */
+  private readonly frameCap: FrameCap;
+  private framesDrawn = 0;
+  private framesLetGo = 0;
+  /** When the page last asked the browser to wake the sound because the pad was in use (ms). */
+  private lastSoundTry = Number.NEGATIVE_INFINITY;
   private readonly loop: GameLoop;
   private readonly camera: CameraAdapter2D;
   private readonly roomView: RoomView2D;
@@ -283,6 +292,7 @@ export class Game2D {
     durable: boolean,
   ) {
     this.settings = settings;
+    this.frameCap = new FrameCap(settings.value.frameRate);
     this.governor = options.adaptive ? new QualityGovernor() : null;
     this.arrival = new ArrivalGate({ maxWaitMs: options.arrivalWait ?? ARRIVAL.maxWaitMs, warmFrames: ARRIVAL.warmFrames });
     this.bindings = applyKeyMap(DEFAULT_BINDINGS, settings.value.keys);
@@ -629,7 +639,7 @@ export class Game2D {
 
     this.loop = new GameLoop({
       tick: () => this.tick(),
-      frame: (alpha, dt) => this.render(alpha, dt),
+      frame: (alpha, dt, now) => this.render(alpha, dt, now),
       failed: (error, streak) => this.frameFailed(error, streak),
     });
     this.lifecycle.add(() => this.loop.stop());
@@ -1016,7 +1026,16 @@ export class Game2D {
     void art.prefetch(next, PREFETCH_CEILING_BYTES).catch(() => undefined);
   }
 
-  private render(alpha: number, realDt: number): void {
+  /**
+   * Whether this animation frame is to be DRAWN (docs/PROMPT26-LOG.md F2.4). The ticks, the views, the camera, the effects and the sound have all run by now, at the rate of the animation frames: only the last step — handing the picture to the
+   * GPU — is let go on the frames the cap leaves out. A world that is held (behind the curtain, at the black of a change of zone) is always drawn: what the GPU takes on a first draw is taken before anyone looks.
+   */
+  private shouldDraw(now: number): boolean {
+    const admitted = this.frameCap.admit(now);
+    return admitted || this.veiled || this.arrival.blocking;
+  }
+
+  private render(alpha: number, realDt: number, now: number): void {
     this.fps.push(realDt);
     this.judgeQuality(realDt);
     // The view of a new room is made when the art it is dressed with is in — whole, in this very step. Under the black of a change of zone it waits for that (the world is held meanwhile);
@@ -1061,6 +1080,7 @@ export class Game2D {
     this.updateHud(worldDt);
     // the sound keeps GAME time (the simulation's own clock) and follows the hero
     this.audio?.update(this.session.now / TICK_RATE, p);
+    this.watchSound();
 
     // which limits hold now: the room's, or those of the camera zone the hero's feet are in (an arena; it eases, it never jumps)
     this.camera.setView(resolveCameraView(this.session.room, this.session.flags, p.body.x, p.body.y, this.cameraView));
@@ -1084,9 +1104,14 @@ export class Game2D {
     this.session.godMode = this.debug.get('godMode');
     this.tools?.frame(performance.now());
 
+    if (!this.shouldDraw(now)) {
+      this.framesLetGo++;
+      return;
+    }
     this.counter.beginFrame();
     this.renderer.render();
     this.counter.endFrame();
+    this.framesDrawn++;
     this.finishArrivalFrame();
   }
 
@@ -1104,6 +1129,25 @@ export class Game2D {
     this.renderer.setTier('low');
     this.rebuildEffects?.();
     this.layoutUi();
+  }
+
+  /**
+   * Sound and the pad (docs/PROMPT26-LOG.md F2.5). A browser does not count a gamepad button as the gesture that lets a page make sound, so someone who plays with the pad alone would hear nothing and be told nothing. While the pad is the device in use and
+   * the sound is still locked the page asks the browser to wake it (every so often: a browser that does count a pad answers yes, and that is the end of it) and, if it is still locked, says in a line what to do.
+   */
+  private watchSound(): void {
+    const audio = this.audio;
+    const line = this.overlays?.sound;
+    if (!audio || !line) return;
+    const input = { device: this.input.device, engine: audio.state(), master: audio.levels().master }; // (what is heard: the levels in force, not the ones saved)
+    if (soundHintWanted(input)) {
+      const t = performance.now();
+      if (t - this.lastSoundTry >= SOUND_RETRY_MS) {
+        this.lastSoundTry = t;
+        audio.unlock();
+      }
+    }
+    line.want(soundHintWanted({ ...input, engine: audio.state() }));
   }
 
   /** The loading indicator follows the wait: nothing until it has lasted a moment, then the real share of what is arriving (or a light that waits, when that cannot be measured). */
@@ -1274,6 +1318,7 @@ export class Game2D {
             language: (language) => this.setLanguage(language),
             volume: (category, level) => this.setVolume(category, level),
             quality: (quality) => this.setQuality(quality),
+            frameRate: (rate) => this.setFrameRate(rate),
             keys: (keys) => this.setKeys(keys),
             touch: (patch) => this.setTouch(patch),
             accessibility: (patch) => this.setAccessibility(patch),
@@ -1341,6 +1386,17 @@ export class Game2D {
    * The quality profile (Auto / Low / High): the renderer takes the resolution ceiling of the profile and the effects are built again with its
    * budgets, at once. `auto` is the balanced profile, which steps down to the low one by itself if the game cannot keep up (`judgeQuality`).
    */
+  /** The player chose how often to draw: it takes effect on the next frame and is saved. The simulation is untouched (a fixed 60 Hz stepper), so nothing about how the game plays changes — only how many pictures of it are made. */
+  private setFrameRate(rate: FrameRate): void {
+    void this.settings.update({ frameRate: rate });
+    this.frameCap.rate = this.settings.value.frameRate; // repaired: what is applied is what is saved
+  }
+
+  /** The frames the page has drawn and let go since it began, and the rate in force (for the debug state and the tests: the E2E asks it). */
+  frameStats(): { rate: FrameRate; drawn: number; letGo: number } {
+    return { rate: this.frameCap.rate, drawn: this.framesDrawn, letGo: this.framesLetGo };
+  }
+
   private setQuality(quality: QualitySetting): void {
     void this.settings.update({ quality });
     this.renderer.setQuality(this.settings.value.quality);

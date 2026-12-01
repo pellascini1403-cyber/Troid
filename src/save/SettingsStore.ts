@@ -1,6 +1,7 @@
 import { Observable } from '@/core/observable';
 import { SafeStore } from './SafeStore';
 import type { KeyMap } from '@/input/remap';
+import type { FrameRate } from '@/presentation/frameRate';
 import type { QualitySetting } from '@/presentation/viewport';
 import { defaultSettings, parseSettings, repairSettings, serializeSettings, type AccessibilitySettings, type SettingsData, type TouchSettings, type VolumeSettings } from './SettingsData';
 import type { StorageAdapter } from './StorageAdapter';
@@ -16,6 +17,8 @@ export interface SettingsPatch {
   /** The saved game to play (the game reads it when it starts). */
   slot?: number;
   accessibility?: Partial<AccessibilitySettings>;
+  /** 60 pictures a second, or 30 (F2.4). */
+  frameRate?: FrameRate;
 }
 
 export interface SettingsStoreOptions {
@@ -64,6 +67,7 @@ export class SettingsStore {
       touch: { ...cur.touch, ...patch.touch },
       slot: patch.slot ?? cur.slot,
       accessibility: { ...cur.accessibility, ...patch.accessibility },
+      frameRate: patch.frameRate ?? cur.frameRate,
     });
     this.state = next;
     this.changed.set(next);

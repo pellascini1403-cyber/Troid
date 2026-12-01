@@ -90,6 +90,7 @@ describe('the pause menu over the real game', () => {
         language: (l) => void changes.push(`language:${l}`),
         volume: (c, v) => void changes.push(`volume:${c}:${v}`),
         quality: (qq) => void changes.push(`quality:${qq}`),
+        frameRate: (r) => void changes.push(`frameRate:${r}`),
         keys: (k) => void changes.push(`keys:${JSON.stringify(k)}`),
         touch: (p) => {
           changes.push(`touch:${JSON.stringify(p)}`);
@@ -135,7 +136,7 @@ describe('the pause menu over the real game', () => {
     menu = createPauseMenu({
       parent, translator: tr, settings, session: d.session, stats, saves,
       bindings: () => DEFAULT_BINDINGS, touchAvailable: () => false, touchWindow: () => ({ width: 844, height: 390, insets: NO_INSETS, hudScale: 1 }), touchPreview: () => null, suspendTouch: () => undefined, keyboardInUse: () => true,
-      change: { language: () => undefined, volume: () => undefined, quality: () => undefined, keys: () => undefined, touch: () => undefined, accessibility: () => undefined },
+      change: { language: () => undefined, volume: () => undefined, quality: () => undefined, frameRate: () => undefined, keys: () => undefined, touch: () => undefined, accessibility: () => undefined },
       resume: () => undefined,
     });
     d.step(60 * 30);

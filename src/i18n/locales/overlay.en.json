@@ -1,6 +1,7 @@
 {
   "rotate.message": "Turn your device: the game is played sideways.",
   "rotate.play": "Play anyway",
+  "sound.locked": "No sound yet: the browser does not count a gamepad button. Press a key or touch the screen to turn it on.",
   "abilityNotice.title": "New ability",
   "abilityNotice.relic": "New relic",
   "abilityNotice.magic_attack.name": "Spirit Bolt",

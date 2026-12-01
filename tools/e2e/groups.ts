@@ -18,7 +18,7 @@
  * Run one with `npm run test:e2e -- --prod --group=<name>`.
  */
 export const GROUPS: Readonly<Record<string, readonly string[]>> = {
-  play: ['boot', 'movement', 'combat', 'room', 'rooms', 'world', 'gamepad', 'adaptive', 'lava'],
+  play: ['boot', 'movement', 'combat', 'room', 'rooms', 'world', 'gamepad', 'adaptive', 'frameRate', 'lava'],
   pause: ['pause', 'pauseMap', 'focus', 'ending', 'finale'],
   stability: ['resilience', 'privacy', 'readable', 'sprites'],
   journey: ['fullrun'],

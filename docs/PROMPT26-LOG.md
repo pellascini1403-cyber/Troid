@@ -19,9 +19,9 @@ Dos precisiones que el encargo no hacía, y que se dicen aquí para no arrastrar
 |---|---|---|
 | F1.1 Criaturas que se salen del mundo | P2-2 | ✅ §3 |
 | F1.2 Copias `.corrupt` | P2-3 | ✅ §4 |
-| F1.3 `leech_bite` | P2-4 | 🛠 §5 (medido; cambio en curso) |
-| F2.4 Modo de 30 FPS | P2-7 | ◻ |
-| F2.5 Sonido con mando | P2-8 | ◻ |
+| F1.3 `leech_bite` | P2-4 | ✅ §5 |
+| F2.4 Modo de 30 FPS | P2-7 | ✅ §6 |
+| F2.5 Sonido con mando | P2-8 | ✅ §7 |
 | F2.6 Accesibilidad | P2-9 | ◻ |
 | F3.7 Arena piloto | P2-5 | ◻ |
 | F4.8 Cobertura de `Game2D`, `Renderer2D` y laboratorios | P2-11 | ◻ |
@@ -113,4 +113,62 @@ El plan lo dice: alargar el aviso a 18 ticks, o hacer que el *rig* lo anuncie an
 1. **Subida de 12 a 18 ticks (200 → 300 ms)** (`LEECH_BITE.startup`). Con 18: saltar hacia delante o hacer *dash* a los **250 ms** evita el mordisco (con 12 no); a los 300 ms ya no. **Un corredor que no responde sigue recibiéndolo** (el mordisco acierta cuando el héroe pasa por encima de ella): sigue siendo una emboscada. Se descartaron 20–24 ticks: **con 24 el corredor sale de la zona del mordisco antes de que llegue** y la sanguijuela deja de morder a quien corre, que es su razón de ser.
 2. **Un aviso antes de saltar** (el *rig*, solo presentación): cuando el héroe entra en un radio de **6,5 m** (vertical ±2,7 m) la superficie del charco **se hincha, el ondeo se acelera, los destellos se encienden y el halo violeta sube** —cuanto más cerca, más—; es el estado de animación `alert` que ya existe en el vocabulario, y **ninguna regla del juego lo lee**. A velocidad de carrera da **más de 0,4 s** de aviso antes de que empiece la subida; y 6,5 m **no es un número redondo elegido a ojo**: con una reacción de 250 ms desde el primer signo (8,4 m/s × 0,25 s = 2,1 m), el jugador despega a unos 4,4 m, **justo dentro de la ventana de 3,6–4,7 m** de arriba.
 
-(La detalla de lo hecho y de cómo se comprobó se completa en §5.4 al cerrar la tarea.)
+### 5.4 Cómo se comprobó
+
+- `tests/integration/leechFairness.test.ts` (12 pruebas): el mordisco sigue siendo de 2; **un corredor que no responde sigue recibiéndolo** (a velocidad de carrera y de paso: es una emboscada); a los **250 ms (15 ticks)** un salto hacia delante o un *dash* lo evitan, y también a cualquier reacción más rápida; a los 400 ms ya no (es un peligro, no una cortesía); **con la subida de 12 ticks** una reacción de 150 ms lo evita y una de 250 ms no (la medida que justifica el cambio queda en la suite); **un héroe mordido paga un solo mordisco** —se aparte o se quede, con una reacción de hasta 500 ms— y **a golpes la mata** por el precio de ese mordisco; el aviso empieza a más de **0,4 s** de la subida a la velocidad de carrera, **no lo lee ninguna regla del juego** (la misma historia da el mismo mordisco en el mismo tick) y no sale para un héroe en otro suelo.
+- La figura `docs/img/prompt26/leech_stir.jpg` (el *build* de producción, `ru_cistern`): lejos, 6,2 m, 4,5 m, 2,2 m, la subida y el mordisco. A 6,2 m el aviso apenas se nota —empieza ahí a hincharse—; a 4,5 m el charco se enciende y a 2,2 m el halo es claro.
+- Las pruebas de criaturas, de encuentros (`encounters*`: la sanguijuela cuesta **0** de vida al jugador de pruebas con la subida de 12 y con la de 18) y los *soaks* de enemigos siguen en verde; el arranque en frío no se mueve (la sanguijuela viaja en el trozo diferido: 197 712 B).
+
+### 5.5 Lo que pasó con el jugador de guion, y por qué no es lo que parece
+
+Tras el cambio, la partida de guion de las semillas 1, 2 y 3 (las de `fullrun`) pasó de **3 · 3 · 3 muertes y 53–56 min** (Prompt 23) a **8 · 8 · 13 muertes y 63–72 min**. No se dejó pasar sin averiguar:
+
+- **El daño de la sanguijuela al jugador de guion bajó**, como se quería: antes daba **8 puntos por partida** en las tres semillas y figuraba entre las doce fuentes de daño más altas; ahora ya no figura.
+- Las muertes nuevas **están en `ec_river`** (2 · 6 · 9 en las tres semillas), `fd_catwalks` y `mr_mangrove`: salas **sin sanguijuelas** (o muy lejos de ellas). El jugador de guion llega a `ec_river` en las dos líneas de tiempo casi con lo mismo (6/8 de vida y 3 frascos contra 7/8 y 4); en una la cruza en 2 366 ticks y en la otra tarda 38 970 (10,8 min y seis muertes): **esa sala es caótica para ese jugador**, y cuál de las dos pasa depende de en qué tick llega (el estado del generador de números de la simulación al llegar).
+- Se repitió la comparación **con nueve semillas** (del estado «solo F1.1» y del estado final, el mismo jugador): muertes **2,7 → 5,3 de media**, pero con **las semillas 4 a 9 idénticas** (3,3 → 3,2 muertes y 56,9 → 56,8 min); la diferencia viene de tres semillas que cayeron del mismo lado de `ec_river`. Con esa dispersión (0 a 13 muertes) **no se puede afirmar un efecto** de la sanguijuela en el resto del juego, ni descartarlo del todo: la prueba `fullrun` solo exige que se pueda terminar, y se termina en las tres semillas, en la recarga en seis santuarios y en las seis restantes.
+- Queda anotado para el plan (§F7): **`ec_river` es la sala que más mata al jugador de guion** (muere allí en 6 de las 9 historias del estado final y en 3 de las 6 del anterior que se miraron —las semillas 4 a 9—; en la peor, nueve veces) y conviene verla con una persona jugando.
+
+### 5.6 Lo que no se hizo, y por qué
+
+- **No se bajó el daño** (2): el plan lo prohíbe sin evidencia y la medida no la pide (tras el primer mordisco el coste está acotado).
+- **No se hizo visible el charco dormido de otra manera** (no se rediseñó la criatura): el aviso es una animación que ya existía en el vocabulario (`alert`) y que ningún otro estado de esta criatura usaba.
+- **No se midió con personas**: la reacción de 250 ms es la de un jugador atento en una pantalla (el plan hablaba de «≈ 250 ms»); un teléfono con latencia de entrada la empeora, y eso solo lo dice un teléfono (§7.2 de PROMPT25).
+
+## 6. F2.4 · Modo de 30 FPS (P2-7) — ✅
+
+### 6.1 El diseño: dibujar no es simular
+
+La simulación es un paso fijo de 60 Hz alimentado por el tiempo real de cada fotograma de animación (`GameLoop` + `FixedStepper`): cuántas imágenes se dibujan **no entra en ella**. Por eso el modo de 30 no necesita separar dos relojes —ya están separados—: solo deja de **entregar a la GPU** uno de cada dos fotogramas. Todo lo demás —los *ticks*, la interpolación, la cámara, las vistas, los efectos, las luces, el sonido, la lectura de las entradas— corre en cada fotograma de animación, como siempre, y la entrada se muestrea en cada *tick*, no en cada imagen. **Lo que no se toca:** el movimiento, la física, las animaciones (su tiempo es el real de cada fotograma), el combate, los avisos y duraciones de cada ataque (`startup`, `active`, `recovery`), la invulnerabilidad, los temporizadores, la cámara y las partículas.
+
+- `src/app/frameCap.ts` (puro, 40 líneas): `admit(timestamp)` dice si se dibuja este fotograma. Lleva un **calendario** y no «el momento del último dibujado», para que el ritmo no se desvíe en una pantalla que no divide por treinta: en 60 Hz dibuja uno de cada dos, en 120 Hz uno de cada cuatro, en 144 Hz treinta por segundo de media; una pantalla (o un dispositivo en apuros) que ya va a 30 o menos se dibuja entera —**el tope nunca hace más lento a un juego lento**—; tras una pausa (una pestaña en segundo plano, un fotograma de un segundo) el siguiente se dibuja y el ritmo vuelve a empezar de él.
+- `GameLoop` pasa el sello de tiempo del fotograma a quien lo dibuja (`frame(alpha, realDt, timeMs)`); `Game2D.render` consulta el tope y, cuando dice que no, **se salta solo `renderer.render()`** (y su contador): un mundo retenido (detrás de la cortina, en el negro de un cambio de zona) se dibuja siempre, porque lo que la GPU toma en el primer dibujo se toma antes de que alguien mire.
+- El ajuste (`frameRate: 60 | 30`, por defecto 60) es la versión 6 del guardado de ajustes: migración 5 → 6 (llega en 60, lo que todo juego anterior dibujaba), reparación (cualquier cosa que no sea 30 es 60), un archivo de oro por versión (`settings.v6.json`) y su prueba. Se elige en **Ajustes → Fotogramas** (60 / 30 «ahorro de batería»), en español e inglés, con una nota que dice lo que es: *«solo cambia lo fluido que se ve»*.
+
+### 6.2 Lo que se comprobó
+
+- `tests/unit/app/frameCap.test.ts` (9): 60 dibuja todo en cualquier pantalla; 30 en 60 Hz alterna sin dos seguidos; 120, 144, 165 y 240 Hz dan **30 por segundo sin deriva** (ningún segundo dibuja menos de 29 ni más de 31); 30 Hz o menos se dibuja entero; con **±3 ms de ruido** en las marcas de tiempo sigue siendo 30 y nunca dos seguidos; el margen de 4 ms; la pausa; el cambio de ritmo.
+- `tests/unit/gameLoop.test.ts` (3 nuevas): **el mismo número de *ticks* con el tope de 30 que con el de 60**, en 60, 120 y 144 Hz, y unos 600 *ticks* en diez segundos a cualquiera de los dos ritmos (el héroe corre igual de rápido, un golpe dura lo mismo): la propiedad que importa, comprobada con el bucle real.
+- `tests/unit/save/settingsData.test.ts` (migración 5 → 6, valores raros, ida y vuelta) y `settingsMenu.test.ts` (la fila, los dos idiomas, el lugar en el menú).
+- La escena E2E **`frameRate`** (en el grupo `play`; ya son **70** escenas), contra el *build* de producción: 60 no deja pasar ni un fotograma; elegir 30 **por el menú, como lo haría una persona**, dibuja la mitad (cuando la página tiene 50 fotogramas por segundo o más; en este entorno de dibujo por *software* la página solo llega a 11–14, y ahí el tope **no recorta**, que es lo correcto), la simulación sigue a los mismos *ticks* por segundo (≥ 80 % de los de 60), el ajuste **se guarda y vuelve tras recargar**, y 60 lo devuelve todo.
+
+### 6.3 Lo que no se pudo medir
+
+**Batería, temperatura y fotogramas por segundo en un teléfono real** (§7.2 de la bitácora del Prompt 25): este entorno dibuja por *software* a 11–14 fotogramas por segundo, de modo que **el beneficio del tope no se mide aquí** —solo que hace lo que dice—. La reducción esperada es la del trabajo de la GPU (la mitad de las entregas de imagen) y la del recorrido del grafo de escena de Pixi; el trabajo de JavaScript de las vistas, que corre en cada fotograma de animación, no baja. Coste del propio tope: una comparación y una suma por fotograma, **+504 B** en el arranque en frío (ajuste, migración, el tope y la vigilancia del sonido: 197 712 → 198 216 B de 204 800).
+
+## 7. F2.5 · Sonido con mando (P2-8) — ✅
+
+### 7.1 Qué pasaba, y qué es del navegador
+
+Un navegador deja sonar a una página solo tras un **gesto de la persona** —una tecla, un clic, un toque— y **no cuenta un botón de mando como gesto** (lo dice `GESTURES` en `src/app/audio.ts`; **no se pudo comprobar con un mando físico** en ningún navegador: lo que cuenta como gesto varía con la versión y puede cambiar, §7.2 de PROMPT25). Quien juega solo con mando no oía nada y **el juego no lo decía**: parecía un juego sin sonido. Es una limitación de la plataforma; lo que sí es del juego es **no dejar el silencio sin explicar**.
+
+### 7.2 Qué se hizo
+
+- **Intentarlo:** mientras el mando es el dispositivo en uso y el sonido sigue bloqueado, la página le pide al navegador que lo despierte (`AudioSystem.unlock()`), una vez cada 1,5 s (`SOUND_RETRY_MS`: no sesenta veces por segundo). En un navegador que sí cuente el mando, ahí acaba todo y el aviso no llega a verse.
+- **Decirlo:** si sigue bloqueado, sale al pie de la pantalla una línea de estado, para lectores de pantalla incluida (`role=status`, `aria-live=polite`): *«Todavía sin sonido: el navegador no cuenta un botón del mando. Pulsa una tecla o toca la pantalla para activarlo.»* (y en inglés). Se va sola en cuanto el sonido despierta. **No sale** para quien juega con teclado o dedo (su primer gesto ya lo despierta), ni con el sonido apagado en la configuración (silencio a propósito), ni con la página sin sonido (`?audio=off`).
+- La regla es una función pura (`soundHintWanted`), la línea es un componente DOM del trozo diferido de las superposiciones (no pesa en el arranque), y el ajuste «volumen general» que se lee es el que **suena** (los niveles en vigor), no el guardado.
+
+### 7.3 Lo que se comprobó
+
+`soundHint.test.ts` (la regla: solo mando, solo bloqueado, solo con volumen), `soundNotice.test.ts` (DOM: cerrada hasta que se pide, estado cortés, dos idiomas, sin botón), el reparto de catálogos de las superposiciones (`catalogs.test.ts`) y la **sección K de la escena `audio`**, contra el *build* de producción: con un navegador que **rechaza** el intento (el gancho `refuseSoundUnlock` hace de él: el Chromium sin cabeza no rechaza, una página sin tocar suena ahí) el mando se usa, el sonido sigue bloqueado y no se crea ningún contexto, **la línea sale con el texto correcto**, una tecla despierta el sonido y la línea se va; con un navegador que **deja** pasar el intento, el sonido despierta solo y la línea nunca sale; con el volumen en cero, tampoco. `docs/img/prompt26`: la captura de la línea sobre el juego.
+
+**Lo que no se pudo ver:** qué hace un navegador de verdad con un botón de mando (las versiones de Chrome, Firefox y Safari lo tratan de forma distinta y cambian); el intento de despertar es inofensivo donde se rechaza (un contexto suspendido y un aviso del navegador en la consola) y útil donde se acepta.

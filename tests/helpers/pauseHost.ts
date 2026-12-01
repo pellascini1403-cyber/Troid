@@ -122,11 +122,12 @@ export function settingsProbe(over: { touch?: boolean; keyboard?: boolean } = {}
     languages: ['es', 'en'],
     touchAvailable: () => over.touch ?? true,
     keyboardAvailable: () => over.keyboard ?? true,
-    current: () => ({ language: state.language, volume: { ...state.volume }, quality: state.quality, keys: { ...state.keys }, touch: { ...state.touch }, accessibility: { ...state.accessibility } }),
+    current: () => ({ language: state.language, volume: { ...state.volume }, quality: state.quality, frameRate: state.frameRate, keys: { ...state.keys }, touch: { ...state.touch }, accessibility: { ...state.accessibility } }),
     reference: () => controlsReference(DEFAULT_BINDINGS),
     setLanguage: (language) => void (calls.push(`lang:${language}`), (state.language = language)),
     setVolume: (category, level) => void calls.push(`volume:${category}:${level}`),
     setQuality: (quality) => void calls.push(`quality:${quality}`),
+    setFrameRate: (rate) => void (calls.push(`frameRate:${rate}`), (state.frameRate = rate)),
     setKeys: (keys) => void calls.push(`keys:${JSON.stringify(keys)}`),
     setTouch: (patch) => void calls.push(`touch:${JSON.stringify(patch)}`),
     // the layout of the design on the reference screen: what the small picture in the settings draws
