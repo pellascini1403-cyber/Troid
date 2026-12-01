@@ -354,18 +354,19 @@ export const accessibility: Scenario = {
     await closeMenu(page);
     // …and crouching really is a press now: S down and up, the hero stays crouched; S again, they stand (the real keyboard, the loop in real time)
     await page.evaluate('window.__troid.resume()');
-    await page.waitForTimeout(600);
-    assert.equal((await ctx.state()).crouched, false, 'standing');
+    const crouched = (want: boolean): string => `window.__troid.state().crouched === ${want}`;
+    // (a slow page takes its ticks in leaps: each change is waited for, not guessed at with a fixed time)
+    await waitFor(page, crouched(false), 'standing', 400);
     await page.keyboard.down('KeyS');
     await page.waitForTimeout(250);
     await page.keyboard.up('KeyS');
-    await page.waitForTimeout(400);
-    assert.equal((await ctx.state()).crouched, true, 'the key is up and the hero is still crouched');
-    await page.keyboard.down('KeyS');
-    await page.waitForTimeout(250);
-    await page.keyboard.up('KeyS');
+    await waitFor(page, crouched(true), 'the key is up and the hero is still crouched', 400);
     await page.waitForTimeout(500);
-    assert.equal((await ctx.state()).crouched, false, 'the next press stands them up');
+    assert.equal((await ctx.state()).crouched, true, 'and stays crouched with the key up');
+    await page.keyboard.down('KeyS');
+    await page.waitForTimeout(250);
+    await page.keyboard.up('KeyS');
+    await waitFor(page, crouched(false), 'the next press stands them up', 400);
     // …after a reload: all three come back, and the page begins with them
     await page.reload();
     await ready(page);

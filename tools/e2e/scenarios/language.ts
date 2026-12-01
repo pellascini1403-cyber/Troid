@@ -173,7 +173,7 @@ export const language: Scenario = {
     await enter(page, 'settings');
     await page.locator('[data-testid="settings-lang-es"]').click();
     await savedLanguage(page, 'es');
-    assert.equal((await saved(page))!['version'], 5, 'and a new choice is saved properly, as the current version of the settings (5 since the music, the effects and the ambience have a volume each; 4 gave each touch button its own place)');
+    assert.equal((await saved(page))!['version'], 7, 'and a new choice is saved properly, as the current version of the settings (7 since the text size, crouching by a press and mono sound; 6 the frame rate; 5 gave the music, the effects and the ambience a volume each; 4 gave each touch button its own place)');
 
     // a value from a LATER game is kept aside, never overwritten silently
     await page.evaluate(`localStorage.setItem(${JSON.stringify(KEY)}, '{"version":9,"language":"es"}')`);

@@ -199,6 +199,18 @@ describe('InputManager: crouching with a press (docs/PROMPT26-LOG.md F2.6)', () 
     expect(moveY(input)).toBe(0);
   });
 
+  it('a tap that begins and ends between two ticks still toggles it (a page that is slow takes its ticks in leaps), once', () => {
+    const input = make();
+    input.setToggleCrouch(true);
+    input.setAction('kb', 'down', true);
+    input.setAction('kb', 'down', false); // up again before the simulation ever sampled
+    expect(moveY(input), 'crouched by a tap nobody held').toBe(-1);
+    expect(moveY(input), 'and it stays so').toBe(-1);
+    input.setAction('kb', 'down', true);
+    input.setAction('kb', 'down', false);
+    expect(moveY(input), 'the next tap, as short, stands them up').toBe(0);
+  });
+
   it('a key held down is one press, not a press at every tick (key repeat does not flicker the crouch)', () => {
     const input = make();
     input.setToggleCrouch(true);

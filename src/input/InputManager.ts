@@ -166,7 +166,8 @@ export class InputManager {
     f.move.y = clamp(dy, -1, 1);
     if (this.toggleCrouch) {
       const down = f.move.y < -0.5;
-      if (down && !this.downWas) this.crouchLatched = !this.crouchLatched;
+      // a press is a press even when it begins and ends between two ticks (a slow page takes its ticks in leaps): the key's own press edge counts as well as the stick crossing its threshold
+      if (this.pressedLatch.has('down') || (down && !this.downWas)) this.crouchLatched = !this.crouchLatched;
       this.downWas = down;
       if (f.move.y > 0.5 || this.pressedLatch.has('jump')) this.crouchLatched = false;
       f.move.y = this.crouchLatched ? -1 : Math.max(0, f.move.y);
