@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, parseSettings, repairSettings, serializeSettings } from '@/save/SettingsData';
 import { SettingsStore } from '@/save/SettingsStore';
-import { ChaosStorage, lcg } from '../helpers/chaosStorage';
+import { CORRUPT_COPIES } from '@/save/SafeStore';
+import { ChaosStorage, lcg, vaultViolations } from '../helpers/chaosStorage';
 
 /**
  * SOAK of the settings' persistence (docs/PROMPT5-LOG.md S20): hundreds of changes and COLD STARTS against a storage that misbehaves the
@@ -14,7 +15,7 @@ const SEEDS = Array.from({ length: Math.max(8, Number(process.env['SOAK_SEEDS'] 
 const OPS = Math.max(300, Number(process.env['SOAK_TICKS'] ?? 600));
 const LANGS = [null, 'es', 'en', 'fr', 'ES', 'xx9', 'pt'];
 
-async function run(seed: number): Promise<{ violations: string[]; stats: ChaosStorage['stats']; coldStarts: number; committed: number }> {
+async function run(seed: number): Promise<{ violations: string[]; stats: ChaosStorage['stats']; coldStarts: number; committed: number; damaged: number }> {
   const rnd = lcg(seed);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)] as T;
   const violations: string[] = [];
@@ -90,14 +91,15 @@ async function run(seed: number): Promise<{ violations: string[]; stats: ChaosSt
   await store.flush();
   await Promise.allSettled(pending);
   await coldStart(false); // and a last clean start
-  // the storage holds nothing but the settings and, at most, their two safety copies
-  for (const k of storage.inner.keys()) if (!['troid.settings', 'troid.settings.bak', 'troid.settings.corrupt'].includes(k)) bad(`a stray key "${k}"`);
+  // the storage holds nothing but the settings, their backup and, at most, the three newest unreadable copies — within their room (F1.2: the store used to keep ONE damaged copy and overwrite it with the next)
+  for (const what of await vaultViolations(storage.inner, 'troid.settings')) bad(what);
   const main = await storage.inner.get('troid.settings');
   if (main !== null && parseSettings(main) === null && (await storage.inner.get('troid.settings.bak')) === null && committedWrites > 0) {
     // a damaged main is acceptable only while a good copy exists; after a clean load it must have been replaced or kept aside
     bad('the main file is damaged and there is no copy of it');
   }
-  return { violations, stats: storage.stats, coldStarts, committed: committedWrites };
+  const damaged = storage.inner.keys().filter((k) => k.includes('.corrupt')).length;
+  return { violations, stats: storage.stats, coldStarts, committed: committedWrites, damaged };
 }
 
 describe('settings persistence soak: changes and cold starts against a storage that fails, loses and truncates writes', () => {
@@ -114,6 +116,8 @@ describe('settings persistence soak: changes and cold starts against a storage t
     expect(sum((r) => r.stats.killed)).toBeGreaterThan(5);
     expect(sum((r) => r.coldStarts)).toBeGreaterThan(100);
     expect(sum((r) => r.committed)).toBeGreaterThan(300);
+    // and the vault of unreadable copies was really used — filled to its limit (and the check above found it never over it): a soak that never meets a damaged file proves nothing about what is done with them
+    expect(Math.max(...results.map((r) => r.damaged))).toBe(CORRUPT_COPIES);
   }, 280_000); // (a deeper hunt through SOAK_SEEDS / SOAK_TICKS may take a while)
 
   it('is deterministic: the same seed gives the same story', async () => {

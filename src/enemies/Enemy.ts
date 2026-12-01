@@ -32,6 +32,8 @@ export class Enemy extends Actor implements SimEntity, Combatant {
   expired = false;
   /** Hits received, for tests and the debug panel. */
   hits = 0;
+  /** The tick of the last blow that landed on it (−1: none). How a fall out of the world is told from the creature's own doing: a body thrown over a ledge by a blow is the case the net is for; one that walked, jumped or rolled off is not. */
+  lastHitAt = -1;
   private brain: EnemyBrain | null = null;
   private sim: SimServices | null = null;
   private flashTicks = 0;
@@ -111,6 +113,7 @@ export class Enemy extends Actor implements SimEntity, Combatant {
     }
     this.health.damage(hit.damage);
     this.hits++;
+    this.lastHitAt = this.sim?.now ?? -1;
     // The blow lands after this tick's view was published and the hit-stop freezes the next ones: show it NOW.
     this.flashTicks = this.def.hurt.flashTicks;
     this.view.flash = 1;

@@ -23,6 +23,21 @@ export function floorAhead(world: CollisionWorld, b: KinematicBody, dir: 1 | -1,
   return false;
 }
 
+/**
+ * Is there ground to come down on at `x`? The question a creature asks before it COMMITS to a leap or a roll (`floorAhead` is the one for a step): a thin probe over the point where the move ends, through a window around
+ * the height it started from — `up` metres above it (a ledge it can land on) and `down` below (a step down) — looking for the top of any collider. A body that jumps or rolls without asking comes down in the pit
+ * (`docs/PROMPT26-LOG.md` F1.1: the Mire Toad that leapt at a hero across a pit, the Shardling that rolled off the end of its ground).
+ */
+export function groundAt(world: CollisionWorld, x: number, y: number, halfW: number, up = 0.5, down = 0.6): boolean {
+  const reach = halfW * 0.5;
+  const probe: Rect = { x0: x - reach, x1: x + reach, y0: y - down, y1: y + up };
+  for (const c of world.query(probe)) {
+    const top = c.rect.y1;
+    if (top >= y - down && top <= y + up) return true;
+  }
+  return false;
+}
+
 /** Does the segment (ax, ay) → (bx, by) cross the rectangle? (Liang–Barsky slab test; touching an edge counts as crossing.) */
 export function segmentHitsRect(ax: number, ay: number, bx: number, by: number, r: Rect): boolean {
   let t0 = 0;

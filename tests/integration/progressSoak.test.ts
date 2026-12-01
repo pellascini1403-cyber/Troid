@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { newProgress, parseProgress, repairProgress, serializeProgress, type ProgressData } from '@/save/ProgressData';
 import { ProgressStore } from '@/save/ProgressStore';
-import { ChaosStorage, lcg } from '../helpers/chaosStorage';
+import { CORRUPT_COPIES } from '@/save/SafeStore';
+import { ChaosStorage, lcg, vaultViolations } from '../helpers/chaosStorage';
 
 /**
  * SOAK of the progress's persistence (docs/PROMPT6-LOG.md S24): hundreds of saves and COLD STARTS against a storage that misbehaves the way
@@ -21,7 +22,7 @@ const PLACES = [
   { room: 'r4_sanctum', entry: 'rest' },
 ];
 
-async function run(seed: number): Promise<{ violations: string[]; stats: ChaosStorage['stats']; coldStarts: number; committed: number }> {
+async function run(seed: number): Promise<{ violations: string[]; stats: ChaosStorage['stats']; coldStarts: number; committed: number; damaged: number }> {
   const rnd = lcg(seed);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)] as T;
   const violations: string[] = [];
@@ -107,14 +108,15 @@ async function run(seed: number): Promise<{ violations: string[]; stats: ChaosSt
   await store.flush();
   await Promise.allSettled(pending);
   await coldStart(false); // and a last clean start
-  // the storage holds nothing but the progress and, at most, its two safety copies
-  for (const k of storage.inner.keys()) if (![KEY, `${KEY}.bak`, `${KEY}.corrupt`].includes(k)) bad(`a stray key "${k}"`);
+  // the storage holds nothing but the progress, its backup and, at most, the three newest unreadable copies — within their room (F1.2)
+  for (const what of await vaultViolations(storage.inner, KEY)) bad(what);
   const main = await storage.inner.get(KEY);
   if (main !== null && parseProgress(main) === null && (await storage.inner.get(`${KEY}.bak`)) === null && committedWrites > 0) {
     // a damaged main is acceptable only while a good copy exists; after a clean load it must have been replaced or kept aside
     bad('the main file is damaged and there is no copy of it');
   }
-  return { violations, stats: storage.stats, coldStarts, committed: committedWrites };
+  const damaged = storage.inner.keys().filter((k) => k.includes('.corrupt')).length;
+  return { violations, stats: storage.stats, coldStarts, committed: committedWrites, damaged };
 }
 
 describe('progress persistence soak: saves and cold starts against a storage that fails, loses and truncates writes', () => {
@@ -131,6 +133,8 @@ describe('progress persistence soak: saves and cold starts against a storage tha
     expect(sum((r) => r.stats.killed)).toBeGreaterThan(5);
     expect(sum((r) => r.coldStarts)).toBeGreaterThan(100);
     expect(sum((r) => r.committed)).toBeGreaterThan(300);
+    // and the vault of unreadable copies was really used — filled to its limit (and the check above found it never over it): a soak that never meets a damaged file proves nothing about what is done with them
+    expect(Math.max(...results.map((r) => r.damaged))).toBe(CORRUPT_COPIES);
   }, 280_000); // (a deeper hunt through SOAK_SEEDS / SOAK_TICKS may take a while)
 
   it('is deterministic: the same seed gives the same story', async () => {

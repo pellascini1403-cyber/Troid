@@ -206,6 +206,7 @@ export class Pilot {
         d.step(26);
       }
       d.release('jump');
+      d.step(1); // (a key that came up does not go down in the same tick, and a pit can take two goes: the next `recover` begins with a press — found in Prompt 26, when a different timeline made it happen on seed 2)
       for (let t = 0; t < 40 && !d.body.grounded; t++) d.step(1);
       d.stop();
       return true;

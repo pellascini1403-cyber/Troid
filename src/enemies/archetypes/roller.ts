@@ -2,6 +2,7 @@ import type { HitInfo } from '@/combat/Combatant';
 import type { SimServices } from '@/gameplay/SimServices';
 import { Enemy } from '../Enemy';
 import type { EnemyDefinition } from '../EnemyDefinition';
+import { floorAhead } from '../senses';
 import { BaseBrain, type BrainPose } from './BaseBrain';
 
 /** The Shardling's numbers: a crystal beast that rolls itself into a ball and, when it is broken, breaks into pieces. */
@@ -81,7 +82,8 @@ export class RollerBrain extends BaseBrain {
           update: () => {
             if (!this.sees(p.detectRange * 1.4, p.detectHeight)) return this.fsm.go('idle');
             this.faceTarget();
-            if (e.body.grounded && Math.abs(this.dx()) <= p.rollRange && Math.abs(this.dy()) <= p.detectHeight) return this.fsm.go('curl');
+            // it curls up to roll at someone it could roll up to: standing at the very edge of its ground, with a pit between it and the hero, it waits there (`walk` does not go off a ledge)
+            if (e.body.grounded && Math.abs(this.dx()) <= p.rollRange && Math.abs(this.dy()) <= p.detectHeight && floorAhead(sim.collision, e.body, e.facing)) return this.fsm.go('curl');
             this.walk(p.approachSpeed, 30);
           },
         },
@@ -106,6 +108,9 @@ export class RollerBrain extends BaseBrain {
           },
           update: (_, t) => {
             const b = e.body;
+            // the end of its ground stops a ball that rolls: it checks itself at the brink and uncurls there — a roll that missed ends open to a blow, as one that ran its time does — and does not roll off into the pit (the Shardlings
+            // of the rails did, and were put back where they were placed). A WALL it bounces off, twice, as it always did: the way out of its path is above it.
+            if (b.grounded && !floorAhead(sim.collision, b, e.facing)) return this.fsm.go('recover');
             if (e.facing > 0 ? b.hitRight : b.hitLeft) {
               if (this.bouncesLeft-- <= 0) return this.fsm.go('recover');
               e.facing = e.facing > 0 ? -1 : 1;

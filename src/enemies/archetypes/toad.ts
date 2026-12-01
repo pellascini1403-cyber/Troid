@@ -1,5 +1,6 @@
 import type { SimServices } from '@/gameplay/SimServices';
 import type { Enemy } from '../Enemy';
+import { floorAhead, groundAt } from '../senses';
 import { BaseBrain, type BrainPose } from './BaseBrain';
 
 /** The Mire Toad's numbers: it hops, and where it comes down the ground shakes. */
@@ -28,6 +29,8 @@ export type ToadState = 'idle' | 'hop' | 'alert' | 'crouch' | 'leap' | 'land' | 
  */
 export class ToadBrain extends BaseBrain {
   private idleFor = 0;
+  /** The patch is too narrow to hop on in either direction (there is no ground a hop would come down on): the toad stays where it is. */
+  private noHop = false;
 
   constructor(enemy: Enemy, sim: SimServices, private readonly p: ToadParams) {
     super(enemy, sim, p.gravity);
@@ -52,12 +55,19 @@ export class ToadBrain extends BaseBrain {
           enter: () => {
             const off = e.body.x - e.home.x;
             e.facing = Math.abs(off) >= p.patrolRange ? (off > 0 ? -1 : 1) : sim.rng.chance(0.5) ? 1 : -1;
-            if (e.body.grounded) {
+            // a hop is a small commitment, and it is not made toward a drop: the other way, or none (the random draw above is the only one, so a toad on wide ground hops as it always did)
+            this.noHop = false;
+            if (!this.hopIsSafe(e.facing)) {
+              e.facing = e.facing > 0 ? -1 : 1;
+              this.noHop = !this.hopIsSafe(e.facing);
+            }
+            if (e.body.grounded && !this.noHop) {
               e.body.vy = 6;
               e.body.vx = e.facing * 2.2;
             }
           },
           update: (_, t) => {
+            if (this.noHop) return this.fsm.go('idle');
             if (this.sees(p.detectRange, p.detectHeight)) return this.fsm.go('alert');
             if (t > 3 && e.body.grounded) this.fsm.go('idle');
           },
@@ -72,7 +82,8 @@ export class ToadBrain extends BaseBrain {
             this.slowDown();
             if (!this.sees(p.detectRange * 1.4, p.detectHeight)) return this.fsm.go('idle');
             this.faceTarget();
-            if (t + 1 >= p.alertTicks) this.fsm.go('crouch');
+            // it crouches to leap when the leap would come down on ground: across a pit wider than it can jump it watches from the edge, and leaps when the hero is where it can reach
+            if (t + 1 >= p.alertTicks && this.leapLandsOnGround()) this.fsm.go('crouch');
           },
         },
         crouch: {
@@ -84,7 +95,8 @@ export class ToadBrain extends BaseBrain {
           update: (_, t) => {
             if (sim.player.health.dead) return this.fsm.go('idle');
             this.slowDown();
-            if (t + 1 >= a.startup) this.fsm.go('leap');
+            // the leap aims where the hero IS when it pushes off, and it is asked again then: a hero that went on across a pit during the crouch is not leapt at
+            if (t + 1 >= a.startup) this.fsm.go(this.leapLandsOnGround() ? 'leap' : 'alert');
           },
         },
         leap: {
@@ -124,6 +136,19 @@ export class ToadBrain extends BaseBrain {
       },
       'idle',
     );
+  }
+
+  /** The leap goes as far as the hero is, up to `leapRange`, and comes down at about the height it left from (a little higher is a ledge it can land on). Is there ground there? */
+  private leapLandsOnGround(): boolean {
+    const b = this.enemy.body;
+    const reach = Math.max(-this.p.leapRange, Math.min(this.p.leapRange, this.dx()));
+    const apex = (this.p.leapVy * this.p.leapVy) / (2 * this.p.gravity);
+    return groundAt(this.sim.collision, b.x + reach, b.y, b.halfW, apex * 0.6, 0.6);
+  }
+
+  /** A hop carries it about half a metre: there must be ground under where it ends. */
+  private hopIsSafe(dir: 1 | -1): boolean {
+    return floorAhead(this.sim.collision, this.enemy.body, dir, 0.6);
   }
 
   protected engagedState(): string {

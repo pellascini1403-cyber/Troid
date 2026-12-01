@@ -39,6 +39,8 @@ import type { SimServices } from './SimServices';
 
 /** Who fights in a room and may hold something shut: an enemy, the Ink Warden, a data-driven guardian — told apart by `kind`, not by class, so the session needs no code of the guardians that come after the Warden to know them. */
 type Fighter = Actor & SimEntity & { readonly health: { readonly dead: boolean }; readonly home: Readonly<{ x: number; y: number }> };
+/** A creature that fell out of the world within this many ticks of a blow that landed on it was thrown (three seconds: the flight of the hardest knockback and the fall). */
+const THROWN_WINDOW_TICKS = 180;
 const isGuardian = (e: SimEntity): e is Fighter => (e.kind === 'enemy' || e.kind === 'guardian') && e instanceof Actor;
 
 /** The player's resources, as data (docs/GAME-SPEC-2D.md §10–§11): the magic bar, the bottles and the cards that exist. */
@@ -772,9 +774,14 @@ export class GameSession implements SimServices {
     for (const e of this.live) {
       if (!isGuardian(e)) continue;
       if (e.body.y >= killY || e.health.dead) continue;
+      // told apart for whoever reads the log (docs/PROMPT26-LOG.md F1.1): a body a blow threw over a ledge is the case this net is FOR (it says so quietly); one that got there by itself — a leap that came down in the pit, a roll that
+      // went off the end — is a fault of its brain, and it says so, with where it was and how it was moving, because the net hides it from the player
+      const thrown = e instanceof Enemy && e.lastHitAt >= 0 && this.now - e.lastHitAt <= THROWN_WINDOW_TICKS;
+      const where = `${e instanceof Enemy ? e.state : e.kind} at (${e.body.x.toFixed(1)}, ${e.body.y.toFixed(1)}), moving (${e.body.vx.toFixed(1)}, ${e.body.vy.toFixed(1)})`;
       e.teleport(e.home.x, e.home.y, e.facing);
       this.collision.probeGround(e.body);
-      log.scope('world').warn(`"${e.id}" fell out of "${this.current.id}" and was put back where it was placed`);
+      if (thrown) log.scope('world').debug(`"${e.id}" was thrown out of "${this.current.id}" by a blow and was put back where it was placed`);
+      else log.scope('world').warn(`"${e.id}" fell out of "${this.current.id}" by itself (${where}) and was put back where it was placed`);
     }
   }
 

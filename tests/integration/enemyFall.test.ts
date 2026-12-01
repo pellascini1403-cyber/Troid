@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { log } from '@/core/log';
 import type { Enemy } from '@/enemies/Enemy';
 import { block, ground, rect } from '@/world/builders';
 import type { RoomDefinition } from '@/world/RoomDefinition';
@@ -88,6 +89,28 @@ describe('an enemy that falls out of the world', () => {
     expect(e.body.y, 'a dead one is not brought back').toBeLessThan(-20);
     d.step(60);
     expect(d.session.entities.includes(e)).toBe(false);
+  });
+
+  it('says quietly that a blow threw it over the ledge, and loudly that it fell by itself (docs/PROMPT26-LOG.md F1.1: the first is the case the net is for, the second is a fault of a brain)', () => {
+    const d = make();
+    const e = slime(d);
+    const entries = (since: number) => log.recent().slice(since).filter((x) => x.scope === 'world');
+    // by itself: nothing touched it
+    let from = log.recent().length;
+    e.teleport(25, 3);
+    d.step(300);
+    const alone = entries(from);
+    expect(alone.some((x) => x.level === 'warn' && /by itself/.test(x.message)), `a warning that it fell by itself (${JSON.stringify(alone)})`).toBe(true);
+    // thrown: a blow landed on it a moment before it was over the pit
+    d.session.combat.submit({ ownerId: d.p.id, team: 'player', rect: { x0: e.body.x - 0.5, x1: e.body.x + 0.5, y0: 0, y1: 1 }, attackId: 'test_hit', damage: 1, knockback: { x: 0, y: 0 }, stun: 0, hitStop: 0, shake: 0, facing: 1, alreadyHit: new Set() });
+    d.step(2);
+    expect(e.hits, 'the blow landed').toBeGreaterThan(0);
+    from = log.recent().length;
+    e.teleport(25, 3);
+    d.step(300);
+    const thrown = entries(from);
+    expect(thrown.some((x) => x.level === 'warn'), `no warning for a creature a blow threw (${JSON.stringify(thrown)})`).toBe(false);
+    expect(thrown.some((x) => x.level === 'debug' && /thrown/.test(x.message)), 'it is written down, quietly').toBe(true);
   });
 
   it('the hero\'s own rescue is not disturbed: they come back to the last ground they stood on', () => {

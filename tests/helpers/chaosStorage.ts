@@ -1,3 +1,4 @@
+import { CORRUPT_BUDGET, CORRUPT_COPIES } from '@/save/SafeStore';
 import { MemoryStorage, type StorageAdapter } from '@/save/StorageAdapter';
 
 /** A seeded generator (a linear congruential one): the same seed gives the same story. */
@@ -84,4 +85,24 @@ export class ChaosStorage {
       },
     };
   }
+}
+
+/**
+ * What a store may leave behind after any story (docs/PROMPT26-LOG.md F1.2): the value, its backup, and at most `CORRUPT_COPIES` unreadable copies that together stay within `CORRUPT_BUDGET` — a store that keeps every damage it meets is
+ * a store that fills the phone. Returns what is wrong, if anything. A copy alone may be larger than the budget (the newest is always kept: it may be the only trace of what the player had), so the budget is measured over the rest.
+ */
+export async function vaultViolations(storage: MemoryStorage, key: string): Promise<string[]> {
+  const out: string[] = [];
+  const allowed = new Set([key, `${key}.bak`, `${key}.corrupt`, ...Array.from({ length: CORRUPT_COPIES - 1 }, (_, i) => `${key}.corrupt.${i + 1}`)]);
+  const copies: string[] = [];
+  for (const k of storage.keys()) {
+    if (!allowed.has(k)) out.push(`a stray key "${k}"`);
+    else if (k.includes('.corrupt')) copies.push((await storage.get(k)) ?? '');
+  }
+  if (copies.length > CORRUPT_COPIES) out.push(`${copies.length} damaged copies are kept (at most ${CORRUPT_COPIES})`);
+  const newest = (await storage.get(`${key}.corrupt`)) ?? '';
+  const rest = copies.reduce((n, c) => n + c.length, 0) - newest.length;
+  if (rest > CORRUPT_BUDGET) out.push(`the older damaged copies take ${rest} characters (the room for them is ${CORRUPT_BUDGET})`);
+  if (new Set(copies).size !== copies.length) out.push('two damaged copies are the same text');
+  return out;
 }
