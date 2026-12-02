@@ -443,6 +443,8 @@ Ninguno fue un fallo del juego. **Todos fueron un instrumento de una escena mía
 | nº 170 (`90876c5`) | `audio`, sección C | «un paso suena por debajo de un golpe» con el pico de **los sondeos de la página** (leen las últimas 2 048 muestras —43 ms— cada 100 ms o más: el pico de un sonido de una décima de segundo se lee a veces; repetir la medida bajaba la probabilidad de fallar, no la quitaba) | un *worklet* en el hilo de audio que ve **todas** las muestras y guarda la más alta; los márgenes reales: de 5 a 18 dB |
 | nº 171 (`d8ccfcd`) | `frameRate` otra vez | «la simulación toma los mismos ticks por segundo a 30 que a 60», comparando **dos ventanas de tiempo distintas** de una máquina cuya tasa de fotogramas se había partido entre las dos (56 contra 43) | se compara, **dentro de la misma ventana**, el ritmo de la simulación en los fotogramas que el tope **dejó pasar** con el de los que **dibujó** (en una medición lenta: 60 ticks por segundo en los primeros y 42 en los segundos: el tope no frena la simulación) |
 
+**Una sola ejecución verde no basta con este historial**, así que la nº 172 se **repitió sobre el mismo commit** (segundo intento): **los 13 trabajos volvieron a pasar**, con las escenas que habían fallado (`frameRate`, `audio`) y las nuevas (`chunk-failure`, `rig-lab`, `canopy`) y el trabajo `package`. Dos verdes seguidos no prueban que una escena no vuelva a ser roja con una máquina peor, pero son más que el uno con el que se solía dar un arreglo por bueno.
+
 **Lo que se aprende y se aplicó:** una escena nueva se escribe **contra una máquina lenta y a ráfagas**; lo que se compara se mide **en la misma ventana**; y un instrumento que lee por sondeo no sirve para un pico corto.
 
 ### 15.3 El rendimiento, medido (y qué no)
