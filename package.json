@@ -42,8 +42,8 @@
     "audio:balance": "tsx tools/audio/cli.ts balance",
     "audio:check": "tsx tools/audio/cli.ts check",
     "audio:verify": "tsx tools/audio/cli.ts verify",
-    "coverage": "vitest run --coverage",
-    "coverage:e2e": "tsx tools/coverage/e2eReport.ts",
+    "coverage": "vitest run --coverage --exclude \"tests/unit/tools/**\"",
+    "coverage:e2e": "tsx tools/e2e/coverageReport.ts",
     "check": "npm run typecheck && npm test"
   },
   "dependencies": {
@@ -52,7 +52,7 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@vitest/coverage-v8": "^5.0.3",
-    "happy-dom": "^20.14.5",
+    "happy-dom": "^21.0.4",
     "playwright-core": "^1.56.1",
     "tsx": "^4.23.15",
     "typescript": "^5.9.0",

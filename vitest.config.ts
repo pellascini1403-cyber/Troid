@@ -19,6 +19,7 @@ export default defineConfig({
     testTimeout: 15_000,
     // `npm run coverage` (docs/PROMPT26-LOG.md F4.8): which lines of `src/` the suite runs — a tool to find what nothing checks, not a goal (no threshold: a suite made of scenes and of deterministic simulation says little through a percentage of lines).
     // `src/` as a whole is counted, files the suite never loads included: the mount (`Game2D`), the renderer and the labs show up at 0 % instead of not showing up.
+    // (`npm run coverage` leaves out `tests/unit/tools/**`: they test the code of `tools/`, not of `src/`, and with the profiler on, the four that decode and hash the repository's images took 9, 21, 3 and 3 minutes — measured with other jobs running —, and one of them failed on its own limit.)
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],

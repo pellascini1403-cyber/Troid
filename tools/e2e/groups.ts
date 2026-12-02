@@ -9,7 +9,7 @@
  * a job adds about four for the checkout, the install, the browser and the build):
  *   play       10 scenes   5–10   the player's first way: a first game, the rooms, the pad, the light that follows the machine
  *   pause      5 scenes    8–16   the pause and its map, the loss of focus, the end of the adventure
- *   stability   4 scenes   5–11   a game that breaks, what it sends and keeps, whether it can be read, the sprites
+ *   stability   5 scenes   5–11   a game that breaks, one whose lazy code does not arrive, what it sends and keeps, whether it can be read, the sprites
  *   journey     1 scene    7–10   the whole adventure in one page, replayed bit for bit
  *   controls    9 scenes   8–15   touch, the phone classes, the HUD, the settings, the words, the text that fits
  *   saves       9 scenes   8–13   the saved games, the tabs, the checkpoints, the devtools, the sound
@@ -20,7 +20,7 @@
 export const GROUPS: Readonly<Record<string, readonly string[]>> = {
   play: ['boot', 'movement', 'combat', 'room', 'rooms', 'world', 'gamepad', 'adaptive', 'frameRate', 'lava'],
   pause: ['pause', 'pauseMap', 'focus', 'ending', 'finale'],
-  stability: ['resilience', 'privacy', 'readable', 'sprites'],
+  stability: ['resilience', 'chunk-failure', 'privacy', 'readable', 'sprites'],
   journey: ['fullrun'],
   controls: ['touch', 'touchEditor', 'mobile', 'vertical', 'hud', 'settings', 'language', 'accessibility', 'textFit'],
   saves: ['tabs', 'slots', 'save', 'pauseZone', 'interaction', 'devtools', 'checkpoint', 'audio', 'audio-cues'],

@@ -47,7 +47,7 @@
 
 ## 3 · Monetización
 
-**El repositorio no contiene ningún modelo de negocio, y por eso no hay código de uno.** No hay SDK de anuncios, de compras dentro de la aplicación, de analítica ni de cuentas; no se ha añadido «quitar anuncios» porque no hay anuncios que quitar. Un juego de pago se vende por la tienda sin que el código intervenga (el precio se fija en App Store Connect y Play Console). **Si se decidiera otra cosa**, antes de escribir código hay que: elegir el modelo, actualizar la [§4](#4--privacidad-y-cumplimiento) (los datos que un SDK recoja cambian lo que se declara en las tiendas), pedir consentimiento donde la ley lo exija, y volver a pasar la prueba E2E `privacy` (que fallará, con razón, en cuanto salga una petición a un tercero).
+**El repositorio no contiene ningún modelo de negocio, y por eso no hay código de uno.** No hay SDK de anuncios, de compras dentro de la aplicación, de analítica ni de cuentas; no se ha añadido «quitar anuncios» porque no hay anuncios que quitar. Un juego de pago se vende por la tienda sin que el código intervenga (el precio se fija en App Store Connect y Play Console). **Lo que sí hay** (Prompt 26, F5): la arquitectura de lo que faltaría —compras, restaurar compras, quitar anuncios, anuncios recompensados, consentimiento, guardado en la nube— como **contratos con reglas probadas y adaptadores nulos** (`src/platform/`), sin ningún SDK ni simulación: [MOBILE-READINESS](MOBILE-READINESS.md). **Si se decidiera otra cosa**, antes de escribir código hay que: elegir el modelo, actualizar la [§4](#4--privacidad-y-cumplimiento) (los datos que un SDK recoja cambian lo que se declara en las tiendas), pedir consentimiento donde la ley lo exija, y volver a pasar la prueba E2E `privacy` (que fallará, con razón, en cuanto salga una petición a un tercero).
 
 ---
 
@@ -108,6 +108,15 @@ Contenido: combate con espada contra criaturas de tinta y un guardián, sin sang
 
 ## 6 · iOS y Android con Capacitor (pasos externos)
 
+### 6.0 El paquete que se entrega a una tienda (Prompt 26, F4.10)
+
+`npm run build:store` escribe **`dist-store/`**, y **eso** —no `dist/`— es lo que va a una cáscara nativa o a un alojamiento público ([PROMPT26-LOG §12](PROMPT26-LOG.md)):
+
+- **Sin mapas de fuentes** (`dist/` los lleva, sin enlazarlos, para poder leer el empaquetado; un mapa regala todo el código fuente) y **sin ninguna herramienta de desarrollo**: ni los siete laboratorios, ni el panel del desarrollador, ni los ganchos de prueba (`window.__troid`), y las direcciones `?room=`, `?unlock=`, `?hooks=`, `?debug=`, `?paused=`, `?art=`… **no hacen nada** (el idioma y los controles táctiles de la dirección sí valen). Las herramientas siguen en el repositorio y en `dist/`.
+- **Comprobado por un verificador** (`npm run package:check`, que `build:store` ya ejecuta): lista cerrada de extensiones; ninguna nota del repositorio; ninguna clave, *token*, ruta de un ordenador, dirección local ni correo; los iconos que nombran el manifiesto y la página existen con el tamaño que dicen; todo lo que nombran los índices de arte y de sonido existe y nada que ninguno nombre viaja; un tamaño que una tienda admite (falla pasados 190 MB; hoy, 40,5 MiB).
+- **Arrancado en un navegador con todas las herramientas pedidas en la dirección** (`npm run package:smoke`): las ignora todas. La CI lo hace en un trabajo propio (`package`).
+- **Iconos para instalar:** PNG de 192 y 512, uno *maskable* y el `apple-touch-icon` de 180, hechos de `public/icon.svg` con `npm run icons:build`; cuando llegue el icono de marca (§5), se sustituye el SVG y se ejecuta ese comando (`icons:check`, parte de `npm run build`, falla si no se hizo).
+
 ### 6.1 Crear la cáscara
 
 Requisitos: Node ≥ 22.12; para iOS, un Mac con Xcode y una cuenta de *Apple Developer Program*; para Android, Android Studio, JDK 17+ y una cuenta de Google Play Console.
@@ -117,11 +126,11 @@ npm ci
 # Capacitor: núcleo, línea de órdenes y las plataformas; y los dos plugins que el juego usa si están
 npm i @capacitor/core @capacitor/preferences @capacitor/app
 npm i -D @capacitor/cli @capacitor/ios @capacitor/android
-npx cap init Troid <APP_ID> --web-dir dist      # APP_ID: el de la §5
-npm run build
+npx cap init Troid <APP_ID> --web-dir dist-store   # APP_ID: el de la §5; `dist-store/` es el paquete de tienda (§6.0), no `dist/`
+npm run build:store                                # compila, y comprueba el paquete archivo a archivo
 npx cap add ios
 npx cap add android
-npx cap sync                                     # tras cada `npm run build`
+npx cap sync                                       # tras cada `npm run build:store`
 ```
 
 **Qué hace el juego solo, sin más código, cuando detecta `window.Capacitor`** (cada pieza es un *chunk* que una página web nunca descarga):
@@ -146,7 +155,7 @@ Sin esos *plugins* el juego sigue funcionando (con `localStorage` y la pausa por
 | Pantalla de arranque | `LaunchScreen.storyboard` (fondo oscuro `#0b0d10`, el mismo de la página) | tema `Theme.SplashScreen` (mismo fondo) |
 | Ficha | capturas 6,7″ y 6,5″ (iPhone) y, si admite iPad, 12,9″ | capturas de teléfono (y tableta si procede) + gráfico de portada 1024×500 |
 
-La herramienta oficial `@capacitor/assets` genera todos los tamaños a partir de un icono y un fondo que **usted** proporcione.
+La herramienta oficial `@capacitor/assets` genera todos los tamaños a partir de un icono y un fondo que **usted** proporcione. (Para la **versión web instalable** —añadirla a la pantalla de inicio— los PNG de 192, 512, el *maskable* y el de 180 de `iOS` ya los hace el repositorio, §6.0.)
 
 ### 6.3 Comprobaciones en dispositivo (lo que no se ha podido hacer)
 
@@ -171,9 +180,9 @@ Haga esta lista en **un iPhone, un Android de gama media y uno de gama baja** an
 
 ---
 
-## 7 · Web (alojar `dist/`)
+## 7 · Web (alojar `dist-store/`)
 
-`dist/` se sirve desde cualquier alojamiento estático (una carpeta, itch.io, GitHub Pages, un CDN). Recomendaciones: **HTTPS**; ficheros con *hash* en `assets/` con caché larga (`immutable`); `index.html` sin caché larga (para que una versión nueva se vea); compresión Brotli/gzip; tipo MIME `application/manifest+json` para `manifest.webmanifest`. No hay *service worker*: **no funciona sin conexión la primera vez** (una vez cargado, el navegador lo guarda como cualquier página).
+**Se aloja `dist-store/`** (`npm run build:store`, §6.0): es el paquete sin mapas ni herramientas de desarrollo. `dist/` lleva los ganchos de prueba y las direcciones que abren cualquier sala con cualquier habilidad: sirve para desarrollar y para la CI, no para el público. `dist-store/` se sirve desde cualquier alojamiento estático (una carpeta, itch.io, GitHub Pages, un CDN). Recomendaciones: **HTTPS**; ficheros con *hash* en `assets/` con caché larga (`immutable`); `index.html` sin caché larga (para que una versión nueva se vea); compresión Brotli/gzip; tipo MIME `application/manifest+json` para `manifest.webmanifest`. No hay *service worker*: **no funciona sin conexión la primera vez** (una vez cargado, el navegador lo guarda como cualquier página).
 
 **Si el alojamiento impone una política de seguridad de contenido (CSP)**, esta es la que se **midió** (Chromium, el *build* de producción: el juego arranca sin ningún error de consola):
 
@@ -182,7 +191,7 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval' 'sh
 ```
 
 - **`'unsafe-eval'` lo exige PixiJS**, que genera funciones en tiempo de ejecución. Sin él el juego **no arranca** y lo dice (la cortina de arranque o la página «Algo ha fallado»); no se queda en negro. PixiJS ofrece una versión sin `eval` (`pixi.js/unsafe-eval`), **que aquí no se usa a propósito**: cargada de forma perezosa, solo donde haga falta, sube el arranque en frío **2 429 B y de 14 a 18 ficheros** (medido: comparte código con el renderizador y el empaquetador lo parte). Si una tienda o un alojamiento exigiera una CSP sin `eval`, es la opción, y el presupuesto la admite (quedan ≈ 8 KB).
-- **`'sha256-<hash>'` es el *hash* del único script en línea de `index.html`** (el aviso de arranque fallido). Se calcula con `node -e "const s=require('fs').readFileSync('dist/index.html','utf8').match(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/)[1]; console.log('sha256-'+require('crypto').createHash('sha256').update(s).digest('base64'))"` y **cambia si ese script cambia**. Con `'unsafe-inline'` en `script-src` en su lugar también funciona. Sin ninguna de las dos cosas el script no corre y el juego solo pierde ese aviso.
+- **`'sha256-<hash>'` es el *hash* del único script en línea de `index.html`** (el aviso de arranque fallido). Se calcula con `node -e "const s=require('fs').readFileSync('dist-store/index.html','utf8').match(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/)[1]; console.log('sha256-'+require('crypto').createHash('sha256').update(s).digest('base64'))"` y **cambia si ese script cambia**. Con `'unsafe-inline'` en `script-src` en su lugar también funciona. Sin ninguna de las dos cosas el script no corre y el juego solo pierde ese aviso.
 - **`style-src 'unsafe-inline'`**: el menú inserta sus estilos al abrirse.
 
 **No se abre con doble clic** (`file://`): el navegador bloquea los módulos de una página sin origen. Ver [§1](#1--qué-es-lo-que-hay).

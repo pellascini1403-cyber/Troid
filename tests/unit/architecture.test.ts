@@ -18,7 +18,7 @@ const SRC = resolve(__dirname, '../../src');
 /** Modules that are pure by default. */
 const PURE_MODULES = new Set([
   'core', 'presentation', 'gameplay', 'player', 'combat', 'abilities', 'enemies', 'bosses', 'interaction', 'world', 'progression',
-  'save', 'i18n', 'input', 'camera', 'content',
+  'save', 'i18n', 'input', 'camera', 'content', 'platform',
 ]);
 /** Modules that are view / platform by default. */
 const VIEW_MODULES = new Set(['render', 'vfx', 'ui', 'audio', 'assets', 'debug', 'app', 'rigs']);
@@ -102,6 +102,18 @@ describe('architecture: layering', () => {
         .map((i) => `${f.rel} → ${i}`),
     );
     expect(offenders).toEqual([]);
+  });
+
+  it('platform/ (the ports of the store, the ads, the consent and the cloud: docs/MOBILE-READINESS.md) only imports save/ — it is pure, and the game does not depend on any integration', () => {
+    const offenders = pure
+      .filter((f) => f.module === 'platform')
+      .flatMap((f) => f.imports.filter((i) => !i.startsWith('platform/') && !i.startsWith('save/')).map((i) => `${f.rel} → ${i}`));
+    expect(offenders).toEqual([]);
+  });
+
+  it('nothing outside platform/ is built on it yet: no adapter is bound and no module of the game asks for a store (docs/PROMPT26-LOG.md F5)', () => {
+    const users = files.filter((f) => f.module !== 'platform' && f.imports.some((i) => i.startsWith('platform/'))).map((f) => f.rel);
+    expect(users).toEqual([]);
   });
 
   it('presentation/ and i18n/ only import core/ (they are the vocabulary shared by both layers)', () => {

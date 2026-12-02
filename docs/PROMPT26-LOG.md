@@ -24,11 +24,11 @@ Dos precisiones que el encargo no hacía, y que se dicen aquí para no arrastrar
 | F2.5 Sonido con mando | P2-8 | ✅ §7 |
 | F2.6 Accesibilidad | P2-9 | ✅ §8 |
 | F3.7 Arena piloto | P2-5 | ✅ §9 |
-| F4.8 Cobertura de `Game2D`, `Renderer2D` y laboratorios | P2-11 | ◻ |
-| F4.9 `vite` y `happy-dom` | P2-14 | ◻ |
-| F4.10 Paquete de producción | P2-12, P2-13 | ◻ |
-| F5 iOS / Android | P0-1, P3-5, P3-8, P3-10 | ◻ |
-| F7 Nuevo plan de producción | — | ◻ |
+| F4.8 Cobertura de `Game2D`, `Renderer2D` y laboratorios | P2-11 | ✅ §10 |
+| F4.9 `vite` y `happy-dom` | P2-14 | ✅ §11 |
+| F4.10 Paquete de producción | P2-12, P2-13 | ✅ §12 |
+| F5 iOS / Android | P0-1, P3-5, P3-8, P3-10 | ✅ §13 (contratos y documentación; **ninguna integración existe**) |
+| F7 Nuevo plan de producción | — | ✅ §14 y [PRODUCTION-PLAN](PRODUCTION-PLAN.md) |
 
 ## 3. F1.1 · Criaturas que se salen del mundo (P2-2) — ✅
 
@@ -267,3 +267,147 @@ Para quien oye con un oído o con un solo auricular: el último nodo antes de lo
 
 - Sólo **una** arena (la pedida): las demás quedan como estaban. Otros guardianes admitirían otra regla (un peligro que cambia con el avance de la pelea, un suelo que cae, plataformas que se rompen); cada una sería otra decisión de diseño, no una configuración.
 - **No se oyó ni se vio a una persona jugándola:** los números son los de un guion y los de un navegador sin GPU. La pregunta que sigue abierta es **si 6 golpes es el equilibrio que alguien sentiría justo**: se eligió con el criterio de arriba (el cobijo cubre la primera mitad de la pelea sin ser eterno), no con jugadores.
+
+## 10. F4.8 · Cobertura de `Game2D`, `Renderer2D` y los laboratorios (P2-11)
+
+(§10 se completa con las cifras de la medición de escenas: ver el final de este apartado.)
+
+## 11. F4.9 · Los dos avisos de seguridad de las dependencias de desarrollo (P2-14) — ✅
+
+### 11.1 Dónde se estaba
+
+`npm audit` marcaba, el día del encargo, **tres** avisos de gravedad alta, todos en dependencias **de desarrollo** (la única de producción, `pixi.js`, tiene 0): `vite` 8.3.0–8.3.2 (seis avisos: el servidor de desarrollo ejecuta *scripts* de otro origen por un *middleware* propio, sirve archivos fuera de `server.fs.allow`, y tres de `launch-editor`), `happy-dom` ≤ 21.0.3 (tres: ejecución de código del anfitrión por un alias de importación sin sanear, SSRF al interpretar HTML **no confiable**, y falsificación del ámbito de las *cookies*) y `ws` 8.0.0–8.22.2 (agotamiento de memoria por *pongs* automáticos; **uno nuevo desde la auditoría**: los avisos aparecen con el tiempo, y la seguridad de las dependencias es un estado que caduca, no un hecho). **Ninguno llega al juego que se publica**; la exposición real es la de quien desarrolla (`npm run dev:lan` abre el servidor de desarrollo a la red local; las pruebas solo interpretan el HTML del propio juego).
+
+### 11.2 Qué se hizo (y qué no: «sin actualizar todo»)
+
+Se probó en **una copia de trabajo con su propia instalación**, para no tocar nada hasta saber el resultado:
+
+- `npm audit fix` (sin `--force`) movió **solo lo necesario**: `vite` 8.3.2 → **8.4.0** (con su `rolldown` 1.2.12 → 1.3.4), `ws` 8.22 → 8.23.1 y `happy-dom` 20.14.5 → 20.14.6 (que sigue marcado: el arreglo está en la 21). `package.json` no cambió (`^8.3.2` ya admitía 8.4); el archivo de bloqueo, sí.
+- `happy-dom` **21.0.4** (cambio mayor) con `npm install -D happy-dom@^21.0.4`: la única línea que cambia en `package.json`. **No se actualizó nada más**: ni `vitest`, ni `pixi.js`, ni `typescript`, ni `playwright-core`.
+- **`npm audit`: 0 vulnerabilidades** (producción y desarrollo).
+
+### 11.3 Lo que se comprobó antes de aceptarlo
+
+Un empaquetador nuevo puede mover el tamaño del arranque y el orden de evaluación de los módulos de Pixi (el experimento de partir el *chunk* de canvas, P25 §4.1, ya mostró lo frágil que es), así que no se aceptó por el aviso sino por esto:
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run build` completo (tipos, arte, HUD, iconos, licencias, `vite build`) | ✅ |
+| **Arranque en frío** (`npm run bench:bundle`) | **198 809 → 195 069 B (−3 740 B)**; el empaquetador nuevo reparte mejor Pixi, a cambio de **20 *scripts* en lugar de 12** (más peticiones, menos bytes: en una cáscara nativa los archivos son locales, y en la web el protocolo multiplexa); 5 635 B antes de la reserva, 9 731 antes del techo |
+| Las 60 pruebas que usan `happy-dom` (1 298 pruebas) con la 21 | ✅ todas |
+| La suite completa con el `vite` nuevo | ✅ (ver §15) |
+| Escenas de producción sobre el paquete construido con el empaquetador nuevo: `boot` (las cuatro líneas de arranque), `room`, `render`, `sprites`, `fallbacks`, `privacy`, `resilience`, `canopy`, `rig-lab`, `stress` | ✅ **10 de 10** — el orden de evaluación de Pixi sigue bien |
+| Las nueve de los demás grupos y los motores (Firefox, WebKit) | en la CI |
+
+**Lo que no se comprobó:** el comportamiento de `vite preview` y del servidor de desarrollo en una red que no sea la local (no es de este repositorio).
+
+## 12. F4.10 · El paquete de producción (P2-12, P2-13) — ✅
+
+### 12.1 Qué pedía y qué había
+
+**Había** (✅ medido): `dist/` pesaba 49,6 MB, de los cuales **7,06 MB eran 43 mapas de fuentes enlazados desde cada *script*** (`sourcemap: true`: quien abra las herramientas de desarrollo del navegador sobre una copia puesta en un servidor lee **todo el código fuente**); los siete laboratorios, el panel del desarrollador, los ganchos de prueba (`window.__troid`) y las direcciones que abren **cualquier sala con cualquier habilidad** (`?room=&unlock=`) iban dentro del paquete; `art/README.txt` (una nota del repositorio) viajaba con el arte; el manifiesto solo declaraba un icono SVG y la página no tenía `apple-touch-icon` (iOS usaba una captura de la página). **Había bien:** ningún secreto, ninguna ruta de una máquina, ninguna petición a terceros (`privacy`), el arte y el sonido sin archivos huérfanos.
+
+### 12.2 Qué se hizo
+
+- **Dos modos de compilación.** El de siempre (`npm run build`, lo que leen la CI, las escenas y el banco) con los mapas **generados pero sin enlazar** (`hidden`: una copia de `dist/` en un servidor ya no regala las fuentes) y **`npm run build:store`** → `dist-store/`: **sin mapas, sin laboratorios, sin panel, sin ganchos de prueba y con las direcciones de desarrollo sin efecto** (`__TROID_DEV_TOOLS__`, falsa solo en este modo; el empaquetador deja de escribir lo que solo ella alcanzaba). Del juego conserva el idioma y los controles táctiles de la dirección y nada más. **Las herramientas de desarrollo siguen en el repositorio** y en el resto de compilaciones.
+- **`npm run package:check`** (`tools/build/checkPackage.ts`): lee **cada archivo** del paquete y falla nombrándolo: lista cerrada de extensiones; ni un mapa ni un enlace a uno; ni una nota del repositorio (lo primero que halló: `art/README.txt`, ahora fuera por `tools/build/storePackage.ts`); ni un trozo de laboratorio, panel o ganchos, ni sus globales; **ninguna clave, *token* o clave privada, ninguna ruta de un ordenador, ninguna dirección local, ningún correo** (salvo los de los avisos legales de terceros, que son de sus autores); los iconos que nombran el manifiesto y la página existen **con el tamaño que dicen**; todo lo que nombran los índices de arte y de sonido existe y **nada que ninguno nombre** viaja; y un tamaño que una tienda admita.
+- **`npm run package:smoke`**: abre el paquete en un navegador con una dirección hecha de **todas** las herramientas (`?hooks=1&debug=1&paused=1&new=1&lab=rigs&room=mn_arena&unlock=…&art=art-test&arrival=100`) y comprueba que la página **las ignora todas**: sin `window.__troid` ni `window.__rigs`, sin panel, sin una petición al arte que se le dijo ni a la sala de las minas, **con** la petición del arte de su primera sala, sin errores en la consola. **Se comprobó que falla con la compilación de desarrollo** (no es una prueba vacía).
+- **Iconos para instalar** (P2-13): PNG de 192 y 512, uno *maskable* (el dibujo al 70 % sobre el color del fondo: lo que el recorte de Android se lleva es fondo) y el `apple-touch-icon` de 180, **hechos del mismo dibujo** (`public/icon.svg`) por `npm run icons:build`, con `npm run icons:check` (parte de `build`) que falla si falta uno, tiene otro tamaño, o el dibujo cambió y los iconos no. Manifiesto (`lang`, `categories`, los cuatro iconos) y cabecera al día. **El icono es el marcador de posición** (un triángulo y un círculo): cuando llegue el de marca, se sustituye el SVG y se ejecuta un comando.
+- **Un trabajo propio en la CI** (`package`): iconos, `vite build --mode store`, `package:check` y `package:smoke`; la CI pasa a **13 trabajos**.
+
+### 12.3 Las cifras
+
+| | `dist/` (compilación normal) | `dist-store/` (para una tienda) |
+|---|---|---|
+| Tamaño total | 49,62 MB (47,32 MiB) | **42,45 MB (40,48 MiB)**: −7,17 MB, los mapas y lo de desarrollo |
+| Archivos | 694, con 43 mapas | 634 (sin mapas) |
+| Imágenes · sonido · *scripts* · datos y páginas (MiB, como los imprime la herramienta) | — | 25,74 · 12,11 · 1,49 · 1,14 |
+| *Scripts* (todos), comprimidos | — | 454 KB |
+| **Arranque en frío** (`bench:bundle`) | 198 809 B | **197 381 B** (−1 428 B: lo de desarrollo que viajaba en el primer fotograma) |
+| *Scripts* en `assets/` | 47 | 31 (sin los 7 laboratorios, el panel, los ganchos y los trozos que solo ellos compartían) |
+
+Los 42 MB (40 MiB) están muy por debajo de lo que una tienda admite descargar por datos móviles (el verificador falla pasados 190 MB y avisa pasados 100). **Lo que más pesa son las imágenes del arte (25,7 MB):** si algún día hiciera falta bajar, ahí está, no en el código.
+
+### 12.4 Lo que no se hizo
+
+- **No se firmó nada ni se creó la cáscara:** `dist-store/` es lo que se copiará a ella ([PUBLISHING §6](PUBLISHING.md)).
+- **No se añadió una política de seguridad de contenido** (P3-3): Pixi exige `unsafe-eval` y moverlo costaría bytes del primer fotograma; está en el plan como pulido.
+- **La versión web alojada** (la compilación normal, con los ganchos) sigue siendo una opción de desarrollo: para alojar de verdad, `dist-store/` es el paquete.
+- **El audio** viaja en dos formatos por sonido (Opus y MP3, 12,1 MB en total): es el respaldo para navegadores sin Opus. Una cáscara nativa podría llevar solo uno (WKWebView reproduce Opus en iOS 17 y posteriores, ⛔ no comprobado aquí): decisión para cuando haya dispositivos.
+
+## 13. F5 · iOS y Android: la auditoría y los contratos — ✅ lo que se podía hacer sin una tienda
+
+**La conclusión primero:** el repositorio **no contiene una aplicación nativa y este trabajo no la ha creado ni la simula**. Lo que hay es (a) la auditoría de lo que falta, en las cinco categorías que pedía el encargo, (b) la arquitectura de las integraciones que faltan como **contratos con reglas probadas** y (c) el orden de trabajo. Todo en [MOBILE-READINESS](MOBILE-READINESS.md); este apartado resume qué se hizo y qué no.
+
+### 13.1 Las cinco categorías (resumen; el detalle, con cada fila y su evidencia, está en el documento)
+
+| Categoría | Qué contiene |
+|---|---|
+| **A · Implementable ahora** | Lo ya hecho (controles táctiles, pausa en segundo plano, guardado seguro con almacén nativo, `audioSession`, 30 fps, accesibilidad, iconos, paquete de tienda) y los contratos nuevos. **Y lo que se puede hacer pero no se hizo** —háptica, mantener la pantalla encendida, bloqueo de orientación—, con la razón: son decisiones que se toman con un dispositivo en la mano o configuración de la cáscara |
+| **B · Integración externa** | La cáscara de Capacitor, los *plugins* (`app`, `preferences` ya usados; háptica, orientación), compras (StoreKit 2 / Play Billing), anuncios recompensados, consentimiento, nube y un servidor de validación de recibos |
+| **C · Cuenta o certificado** | Programa de desarrolladores de Apple y Play Console, identificadores, firmas, productos en las consolas, contratos e impuestos, declaraciones de privacidad (que **cambian** con anuncios), manifiesto de privacidad de Apple |
+| **D · Hardware físico** | Lo de P25 §7.2 más lo que este prompt añadió y solo un teléfono puede decir: batería del modo de 30 fotogramas, el texto al 150 % en una pantalla pequeña, el aviso de sonido con un mando en iOS, el interruptor de silencio, y **todo** el flujo de compras y anuncios cuando existan |
+| **E · Intervención humana** | Modelo de negocio y precio, cuestionarios, política de privacidad, arte y textos de ficha, créditos, audio, **personas jugando**, revisión de accesibilidad con personas, revisión legal |
+
+### 13.2 Los contratos (`src/platform/`)
+
+`PurchasePort` (compras, restaurar, `onChange`), `RewardedAdPort`, `ConsentPort`, `CloudSavePort`, `HapticsPort`, `PlatformInfo` y los adaptadores **nulos** que enlaza la web (`unavailable.ts`: «aquí no hay tienda, ni anuncios, ni nube», sin un solo `purchased` ni `rewarded` en el archivo). Dos piezas de **lógica pura** que no necesitan ninguna tienda y que sí tienen reglas que probar:
+
+- **`Entitlements`** (la caché de lo que se posee; 15 pruebas con una tienda **falsa, solo de pruebas**): nada se concede por esperanza (cancelada, pendiente o fallida no conceden ni escriben); **una respuesta completa de la tienda reemplaza la caché (un reembolso quita) y una tienda que no contesta no cambia nada (un teléfono sin señal no pierde lo que tiene)**; un pago pendiente que la tienda aprueba después se concede solo; borrar los datos borra la caché, no la compra; una caché dañada o adulterada no rompe el juego; vive **fuera de la partida guardada**.
+- **`syncVerdict`** (guardado en la nube; 5 pruebas): `same`, `local-newer`, `remote-newer` o `diverged`; **cuando se han movido las dos copias nadie elige por el jugador y un reloj más tardío nunca prueba que una sea la más nueva**.
+
+Y el conjunto `purchasePortContract` (`tests/helpers/portContracts.ts`), que cualquier adaptador real de compras tendrá que pasar. **39 pruebas**, **2 de arquitectura** (`platform/` solo importa `save/`; nada del juego lo importa todavía). **Nada de esto está enlazado al juego**: el arranque en frío no cambia por haberlo escrito (se midió).
+
+### 13.3 Lo que no se hizo, y por qué
+
+- **No hay ningún adaptador real, ningún SDK, ninguna cuenta, ninguna llamada de red** y **no se simuló nada**: la tienda falsa de las pruebas no está en `src/`, no dice «comprado» a nadie fuera de una prueba y está nombrada y documentada como falsa.
+- **No se tocó la interfaz** (la pantalla «Privacidad y compras» se describe, no se construye: no hay nada que mostrar sin una tienda) ni los ajustes (la versión 8 llegará con lo primero que haya que guardar).
+- **No se decidió qué recompensa da un anuncio ni cuánto cuesta nada:** son decisiones del modelo de negocio (E).
+
+## 14. F7 · El plan de producción — ✅
+
+[PRODUCTION-PLAN](PRODUCTION-PLAN.md): cada pendiente clasificado en **Crítico**, **Necesario antes de pruebas físicas**, **Necesario antes de publicación**, **Pulido opcional** y **Dependiente de servicios externos**, con su origen, lo que lo desbloquea, su esfuerzo y su estado. En una línea: **no queda nada crítico en el código; lo que impide publicar hoy es externo (cáscara, cuentas, icono de marca, política de privacidad, dispositivos); y lo más importante que no se sabe es cómo se comporta el juego en un teléfono y con personas jugando.**
+
+## 15. F6 · La verificación de cada fase, el rendimiento y los rojos de la CI
+
+### 15.1 Qué se comprobó al cerrar cada fase
+
+Después de cada fase: la suite completa, las escenas E2E que tocan lo cambiado (y, en la CI, las de todos los grupos), el arranque en frío, que **no se perdiera ninguna función** (ninguna prueba se desactivó, ningún límite se subió para que algo pasara: lo que cambió en las pruebas está dicho en su apartado) y que **la identidad visual no cambiara** (las criaturas, los guardianes y el protagonista no se tocaron; lo único nuevo que se dibuja es el toldo de cristal de F3.7, con la paleta del mundo).
+
+| Fase | Commit | Arranque en frío (B) | Suite | Lo que dijo la CI |
+|---|---|---|---|---|
+| Punto de partida (cierre del Prompt 25) | `2733bb9` | 197 300 | 279 archivos · 6 155 | — |
+| F1.1 + F1.2 criaturas y guardado | `b12e224` | 197 712 | | 🔴 `saves`: la escena `audio` (instrumento, §15.2) |
+| F1.3 sanguijuela | `39504c5` | 197 712 (viaja en el *chunk* diferido) | | |
+| F2.4 + F2.5 30 fps y sonido con mando | `808daf3` | 198 216 | | |
+| F2.6 accesibilidad | `202d07a`, `df6e8e5` | 198 579 | | 🔴 `controls` (dos escenas mías, §15.2) → 🔴 `play`: `frameRate` |
+| F3.7 arena piloto | `90876c5` (con `f7e946f`) | **199 172** (+593 B) | 288 · 6 265 | 🔴 `saves`: `audio` otra vez |
+| F4.8 + F4.10 cobertura y paquete | `adebb5d`, `d8ccfcd` | 198 809 (los mapas dejan de enlazarse) | 290 · 6 303 | 🔴 `play`: `frameRate` otra vez; **las otras 12, verdes** (incluidas las nuevas `package`, `rig-lab` y `canopy`) |
+| F4.9 + F4.8 (cierre) + F5 + F7 | ver el final del apartado | **195 069** (−3 740 B: el empaquetador nuevo) · paquete de tienda 192 728 | 292 · **6 344** | ver §15.2 |
+
+### 15.2 Los rojos de la CI de este prompt: cinco ejecuciones, y las cinco eran por escenas mías
+
+Ninguno fue un fallo del juego. **Todos fueron un instrumento de una escena mía que medía algo que dependía de la velocidad del corredor** (la CI dibuja por *software*, de 7 a 15 fotogramas por segundo y a ráfagas, hasta tres veces más lenta que una máquina de trabajo), y todos se corrigieron **cambiando el instrumento, nunca el umbral**:
+
+| Ejecución | Escena | Qué medía mal | Cómo se midió bien |
+|---|---|---|---|
+| nº 167 (`b12e224`) | `audio`, sección J | un valor transitorio (`music.current === null`) leído en un instante | un vigilante dentro de la página que anota que *alguna vez* hubo silencio |
+| nº 168 (`202d07a`) | `accessibility` y `language` | una escena que esperaba la versión 5 de los ajustes, y un toque en «abajo» entre dos ticks que no dejaba huella | la versión esperada; que el latido de «abajo» deje constancia (`pressedLatch`) |
+| nº 169 (`df6e8e5`) | `frameRate` | «una página lenta no se frena con un tope de 30: 85 % de sus fotogramas dibujados» (dio 78 %): un corredor que entrega fotogramas **a ráfagas** —dos con menos de 29 ms de distancia son, a 30 por segundo, un solo dibujo— | la escena registra la marca de tiempo de cada fotograma que la página recibió y la pasa por un `FrameCap` nuevo: lo dibujado es **exactamente** lo que la regla admite de esos fotogramas |
+| nº 170 (`90876c5`) | `audio`, sección C | «un paso suena por debajo de un golpe» con el pico de **los sondeos de la página** (leen las últimas 2 048 muestras —43 ms— cada 100 ms o más: el pico de un sonido de una décima de segundo se lee a veces; repetir la medida bajaba la probabilidad de fallar, no la quitaba) | un *worklet* en el hilo de audio que ve **todas** las muestras y guarda la más alta; los márgenes reales: de 5 a 18 dB |
+| nº 171 (`d8ccfcd`) | `frameRate` otra vez | «la simulación toma los mismos ticks por segundo a 30 que a 60», comparando **dos ventanas de tiempo distintas** de una máquina cuya tasa de fotogramas se había partido entre las dos (56 contra 43) | se compara, **dentro de la misma ventana**, el ritmo de la simulación en los fotogramas que el tope **dejó pasar** con el de los que **dibujó** (en una medición lenta: 60 ticks por segundo en los primeros y 42 en los segundos: el tope no frena la simulación) |
+
+**Lo que se aprende y se aplicó:** una escena nueva se escribe **contra una máquina lenta y a ráfagas**; lo que se compara se mide **en la misma ventana**; y un instrumento que lee por sondeo no sirve para un pico corto.
+
+### 15.3 El rendimiento, medido (y qué no)
+
+| Qué | Cifra | Dónde |
+|---|---|---|
+| Arranque en frío (compilación normal) | **195 069 B** de 204 800 (20 *scripts*); 5 635 B antes de la reserva | `npm run bench:bundle` |
+| Arranque en frío (paquete de tienda) | **192 728 B** (16 *scripts*); 7 976 B antes de la reserva | `npm run bench:bundle -- dist-store` |
+| Llamadas de dibujo, peor momento (presupuesto 60) | jefe de la tinta 22 · sala 20 · mundo (5 salas) 22 · lava 14 · 108 salas 16 | escenas `boss`, `room`, `world`, `lava`, `rooms` |
+| Coste de los toldos de cristal | +3,8 llamadas por imagen (17,6 con ellos, 13,8 sin ellos), 0,17 µs de CPU por toldo y fotograma, +993 B en el *chunk* diferido, +593 B en el arranque | F3.7 |
+| Paquete de tienda | 42,45 MB (40,48 MiB); 7,17 MB menos que `dist/` | F4.10 |
+| Modo de 30 fotogramas | la simulación toma sus 60 ticks por segundo también en los fotogramas que no se dibujan | escena `frameRate` |
+
+**Lo que no se midió y no se afirma:** fotogramas por segundo, batería, temperatura y memoria **en un dispositivo** (⛔); tiempos de CPU de una máquina concreta (los de este entorno son del *software* de dibujo y cambian de una ejecución a otra: no se comparan entre sí).

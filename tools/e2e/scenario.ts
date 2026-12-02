@@ -6,7 +6,7 @@ import type { ArtSnapshot } from '@/assets/artLibrary';
 export interface Ctx {
   page: Page;
   /** Fresh load of the game at `?<query>` (hooks on). Resolves when the player model has loaded. */
-  open(query?: string, size?: { width: number; height: number; dpr?: number; touch?: boolean; prepare?: (context: BrowserContext) => Promise<void> }): Promise<void>;
+  open(query?: string, size?: { width: number; height: number; dpr?: number; touch?: boolean; prepare?: (context: BrowserContext) => Promise<void>; waitForCosmetics?: boolean }): Promise<void>;
   shot(name: string): Promise<void>;
   /** Advances the simulation by `n` ticks with the CURRENT keyboard/mouse state. */
   step(n: number): Promise<void>;

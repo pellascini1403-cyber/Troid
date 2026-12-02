@@ -65,8 +65,9 @@ for (const scenario of selected) {
       const o = await openPage(browser, `${server.url}/?hooks=1&${query}${process.env['TROID_E2E_QUERY'] ?? ''}`, size);
       opened.current = o;
       await o.page.waitForFunction('window.__troid && window.__troid.ready()', undefined, { timeout: 30000 });
-      // the effects load after the first frame (a separate chunk): a scenario starts with them in place
-      await o.page.waitForFunction('!window.__troid.effectsReady || window.__troid.effectsReady()', undefined, { timeout: 30000 });
+      // the effects load after the first frame (a separate chunk): a scenario starts with them in place (unless it refuses a chunk on purpose: `waitForCosmetics: false`)
+      if (size?.waitForCosmetics !== false) await o.page.waitForFunction('!window.__troid.effectsReady || window.__troid.effectsReady()', undefined, { timeout: 30000 });
+      else await o.page.waitForFunction('window.__troid.state().room !== undefined', undefined, { timeout: 30000 });
       await o.page.evaluate('window.__troid.pause()');
       await o.page.waitForTimeout(150);
     },

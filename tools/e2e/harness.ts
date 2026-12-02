@@ -59,6 +59,8 @@ export interface OpenOptions {
   touch?: boolean;
   /** Runs on the new context BEFORE the page is navigated: where a scenario installs what the page's very first requests must find (served files, listeners). */
   prepare?: (context: BrowserContext) => Promise<void>;
+  /** Whether `ctx.open` waits for the cosmetic chunks (the effects, the views of a boss, the rigs, the overlays, the sound) to be in. A scenario that REFUSES one of them says `false`: it would be waiting for what it has made not come. */
+  waitForCosmetics?: boolean;
 }
 
 export interface OpenedPage {
@@ -78,7 +80,7 @@ export async function openPage(browser: Browser, url: string, opts: OpenOptions 
   });
   await opts.prepare?.(context);
   const page = await context.newPage();
-  await startCoverage(page); // (`TROID_COVERAGE=<dir>`: the profiler is on from the first byte the page loads; otherwise nothing)
+  await startCoverage(page, new URL(url).origin); // (`TROID_COVERAGE=<dir>`: the profiler is on from the first byte the page loads, and survives the page being loaded again; otherwise nothing)
   const errors: string[] = [];
   const warnings: string[] = [];
   page.on('console', (m: ConsoleMessage) => {
