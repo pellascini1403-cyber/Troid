@@ -5,7 +5,7 @@ import type { Ctx, Scenario } from '../scenario';
 
 /**
  * THE FRAME RATE, in a real browser (docs/PROMPT26-LOG.md F2.4): the player can ask for 30 pictures a second instead of 60 — a battery saver — and it changes how many pictures the page makes, never what the game does. Through the pause menu, the way a person
- * does it: choose 30; the page draws about half of its animation frames and lets the rest go, the simulation goes on at the same rate (it is a fixed 60 Hz stepper that does not look at what is drawn), the choice is saved and is there after a reload, and 60 puts
+ * does it: choose 30; the page draws about half of its animation frames and lets the rest go, the simulation takes its ticks on the frames that are let go as on the ones that are drawn (it is a fixed 60 Hz stepper that does not look at what is drawn), the choice is saved and is there after a reload, and 60 puts
  * every frame back. Headless Chromium draws in software and its animation frames come at whatever rate the machine gives — on a CI runner 7 to 15 a second, and in bursts —, so what is asked of the cap does not depend on that rate: the scene LOGS the timestamp of every
  * animation frame the page got in the window (a second `requestAnimationFrame` loop of its own, the same timestamps the game's loop is handed) and replays them through a fresh `FrameCap`: the pictures the page drew must be the ones the rule admits for the frames it
  * really got (within two, for the edges of the window) — on a page that gets 60 a second that is half of them, on a slow one nearly all (a cap never makes a slow game slower) and on a bursty one fewer than its share, because two frames 10 ms apart are one picture at 30 a second.
@@ -23,22 +23,36 @@ const frames = async (page: Page): Promise<Stats> => (await page.evaluate('windo
 const now = async (ctx: Ctx): Promise<number> => (await ctx.state()).now ?? 0;
 
 /** What the page did in `ms` of real time: its animation frames, the pictures it made, the ticks the simulation took and what a cap at `rate` admits of the frames the page really got (their timestamps are logged by a loop of the scene's own). */
-async function measure(ctx: Ctx, ms: number, rate: 60 | 30): Promise<{ frames: number; drawn: number; letGo: number; ticks: number; hz: number; tickHz: number; expected: number }> {
+interface Sums {
+  ticks: number;
+  ms: number;
+  n: number;
+}
+async function measure(ctx: Ctx, ms: number, rate: 60 | 30): Promise<{ frames: number; drawn: number; letGo: number; ticks: number; hz: number; tickHz: number; expected: number; classes: { drawn: Sums; skipped: Sums } }> {
   const a = (await ctx.page.evaluate(
-    `(() => { window.__raf = []; window.__rafOn = true; const tick = (t) => { if (!window.__rafOn) return; window.__raf.push(t); requestAnimationFrame(tick); }; requestAnimationFrame(tick); return window.__troid.frameStats(); })()`,
+    `(() => { window.__raf = []; window.__rafOn = true; const tick = (t) => { if (!window.__rafOn) return; window.__raf.push([t, window.__troid.session.now]); requestAnimationFrame(tick); }; requestAnimationFrame(tick); return window.__troid.frameStats(); })()`,
   )) as Stats;
   const t0 = await now(ctx);
   const w0 = Date.now();
   await ctx.page.waitForTimeout(ms);
-  const end = (await ctx.page.evaluate('(() => { window.__rafOn = false; return { stats: window.__troid.frameStats(), raf: window.__raf }; })()')) as { stats: Stats; raf: number[] };
+  const end = (await ctx.page.evaluate('(() => { window.__rafOn = false; return { stats: window.__troid.frameStats(), raf: window.__raf }; })()')) as { stats: Stats; raf: Array<[number, number]> };
   const b = end.stats;
   const t1 = await now(ctx);
   const seconds = (Date.now() - w0) / 1000;
   const drawn = b.drawn - a.drawn;
   const letGo = b.letGo - a.letGo;
   const cap = new FrameCap(rate);
-  const expected = end.raf.filter((t) => cap.admit(t)).length;
-  return { frames: drawn + letGo, drawn, letGo, ticks: t1 - t0, hz: (drawn + letGo) / seconds, tickHz: (t1 - t0) / seconds, expected };
+  const admitted = end.raf.map(([t]) => cap.admit(t));
+  const expected = admitted.filter(Boolean).length;
+  // what the simulation did in each animation frame (the scene's loop runs after the game's in the same frame, so the tick it reads has the frame's ticks in it), told apart by whether the cap drew that frame or let it go
+  const classes = { drawn: { ticks: 0, ms: 0, n: 0 }, skipped: { ticks: 0, ms: 0, n: 0 } };
+  for (let i = 1; i < end.raf.length; i++) {
+    const c = admitted[i] ? classes.drawn : classes.skipped;
+    c.ticks += end.raf[i]![1] - end.raf[i - 1]![1];
+    c.ms += end.raf[i]![0] - end.raf[i - 1]![0];
+    c.n++;
+  }
+  return { frames: drawn + letGo, drawn, letGo, ticks: t1 - t0, hz: (drawn + letGo) / seconds, tickHz: (t1 - t0) / seconds, expected, classes };
 }
 
 async function chooseFrameRate(ctx: Ctx, rate: 60 | 30): Promise<void> {
@@ -83,9 +97,15 @@ export const frameRate: Scenario = {
     assert.ok(Math.abs(half.drawn - half.expected) <= 2, `the page drew ${half.drawn} pictures of its ${half.frames} frames; the cap's rule admits ${half.expected} of the timestamps it logged`);
     if (half.hz >= 50) assert.ok(share >= 0.4 && share <= 0.62, `on a page with ${half.hz.toFixed(1)} frames a second the cap draws about half of them (${half.drawn} of ${half.frames}: ${(share * 100).toFixed(0)} %)`);
     assert.ok(half.drawn / (half.frames / Math.max(1, half.hz)) <= 33, `no more than ~30 pictures a second (${(half.drawn / (half.frames / Math.max(1, half.hz))).toFixed(1)})`);
-    // the simulation does not look at it: the same ticks a second as at 60 (a loose bound: software drawing makes the machine itself uneven)
-    assert.ok(half.tickHz >= full.tickHz * 0.8, `the simulation took ${half.tickHz.toFixed(1)} ticks a second at 30 against ${full.tickHz.toFixed(1)} at 60: it does not depend on what is drawn`);
-    console.log(`  frameRate: at 30 the page had ${half.hz.toFixed(1)} animation frames a second and drew ${half.drawn} of ${half.frames} (${(share * 100).toFixed(0)} %; the rule admits ${half.expected}); the simulation took ${half.tickHz.toFixed(1)} ticks a second (60: ${full.tickHz.toFixed(1)})`);
+    // the simulation does not look at it: in the same window, on the same machine, the frames the cap LET GO took the simulation's ticks at the same rate (per millisecond of real time) as the frames it drew. (This replaced a comparison with the
+    // ticks a second of the window at 60, which failed the CI run 171: 56 against 43 on a runner whose own frame rate had halved between the two windows — a measure of the machine, not of the cap.)
+    assert.ok(half.ticks > 20, `the simulation is running (${half.ticks} ticks in 3 s)`);
+    const { drawn: dr, skipped: sk } = half.classes;
+    if (dr.n >= 5 && sk.n >= 5) {
+      const perSecond = (c: Sums): number => (c.ticks / c.ms) * 1000;
+      assert.ok(perSecond(sk) >= perSecond(dr) * 0.6, `the ${sk.n} frames that were let go took the simulation's ticks at ${perSecond(sk).toFixed(1)} a second and the ${dr.n} that were drawn at ${perSecond(dr).toFixed(1)}: the simulation does not depend on what is drawn`);
+    }
+    console.log(`  frameRate: at 30 the page had ${half.hz.toFixed(1)} animation frames a second and drew ${half.drawn} of ${half.frames} (${(share * 100).toFixed(0)} %; the rule admits ${half.expected}); the simulation took ${half.tickHz.toFixed(1)} ticks a second (60: ${full.tickHz.toFixed(1)}); frames let go: ${sk.n}, drawn: ${dr.n}, ticks a second in each: ${sk.n >= 1 ? ((sk.ticks / sk.ms) * 1000).toFixed(1) : '—'} and ${dr.n >= 1 ? ((dr.ticks / dr.ms) * 1000).toFixed(1) : '—'}`);
 
     // ================================================================================================ saved, and there after a reload
     await page.waitForTimeout(400);
