@@ -291,6 +291,8 @@ La auditoría ([PROMPT25-LOG §4.16](PROMPT25-LOG.md)) midió que la lógica del
 | `src/enemies` | 26 | 1 897 | 1 081 | 57,0 *(las ramas de cada criatura: las ejercen las pruebas de integración, no las escenas)* |
 | **Todo `src/`** | **361 de 391** | **24 465** | **21 369** | **87,3** |
 
+**Y por las pruebas unitarias** (`npm run coverage`, en un clon limpio del repositorio: 255 archivos, 5 881 pruebas, 15 minutos con el perfilador puesto): **85,85 % de las líneas** (la auditoría midió 85,5 %), 80,6 % de las ramas y 82,9 % de las funciones; **27 archivos con 0 %** —2 758 líneas, el 11 % de `src/`: `Game2D`, `RoomArtView`, `testHooks`, los siete laboratorios, el panel de desarrollo, `devTools`, el montaje del sonido y `main`—, que son justamente lo que solo ejercen las escenas, con lo que sigue:
+
 **Los archivos que el montaje nunca ejecuta en una escena**, lo que la pregunta pedía saber:
 
 | Archivo | Por escenas | Por pruebas unitarias | Qué hay detrás |
