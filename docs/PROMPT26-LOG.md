@@ -268,9 +268,53 @@ Para quien oye con un oído o con un solo auricular: el último nodo antes de lo
 - Sólo **una** arena (la pedida): las demás quedan como estaban. Otros guardianes admitirían otra regla (un peligro que cambia con el avance de la pelea, un suelo que cae, plataformas que se rompen); cada una sería otra decisión de diseño, no una configuración.
 - **No se oyó ni se vio a una persona jugándola:** los números son los de un guion y los de un navegador sin GPU. La pregunta que sigue abierta es **si 6 golpes es el equilibrio que alguien sentiría justo**: se eligió con el criterio de arriba (el cobijo cubre la primera mitad de la pelea sin ser eterno), no con jugadores.
 
-## 10. F4.8 · Cobertura de `Game2D`, `Renderer2D` y los laboratorios (P2-11)
+## 10. F4.8 · Cobertura de `Game2D`, `Renderer2D` y los laboratorios (P2-11) — ✅
 
-(§10 se completa con las cifras de la medición de escenas: ver el final de este apartado.)
+### 10.1 El punto de partida
+
+La auditoría ([PROMPT25-LOG §4.16](PROMPT25-LOG.md)) midió que la lógica del juego está cubierta casi línea a línea por las pruebas unitarias y que **lo que no ejercen es el montaje** (`Game2D.ts`, 1 500 líneas, «el sitio donde un cambio toca más cosas»), `testHooks.ts`, **el renderizador de Pixi** (`Renderer2D.ts`, `RoomArtView.ts`) **y los siete laboratorios**: 0 % de cobertura unitaria, y **nadie sabía qué líneas de eso recorren las escenas E2E**. El encargo: pruebas «donde exista riesgo real». Antes de escribir una sola había que saber **dónde está el riesgo**, y para eso había que medir lo que faltaba medir.
+
+### 10.2 Las dos herramientas (y lo que se aprendió al hacerlas)
+
+- **`npm run coverage`**: cobertura V8 de las pruebas unitarias (`@vitest/coverage-v8`, la misma versión que `vitest`), **sin umbral** (una suite hecha de escenas y de simulación determinista dice poco con un porcentaje de líneas). **Aprendido:** el perfilador multiplica por 10 o más lo que decodifica imágenes en JavaScript —las cuatro pruebas de `tools/` que recorren el arte tardaron 9, 21, 3 y 3 minutos y una falló por su propio límite—, y esas pruebas son del código de `tools/`, no de `src/`: el *script* las deja fuera (`tests/unit/tools/**`).
+- **`TROID_COVERAGE=<dir> npm run test:e2e -- …`** y **`npm run coverage:e2e -- <dir>`** (`tools/e2e/coverage.ts`, `coverageReport.ts`): la cobertura V8 de cada página de cada escena, llevada a las líneas de los archivos originales por el mapa que Vite pone en cada módulo del servidor de desarrollo (`ast-v8-to-istanbul`), sumada por línea. **Tres cosas que se descubrieron al construirla, y que habrían dado números falsos:** (1) una página que se **recarga** olvida lo que ejecutó el documento anterior, y las escenas que guardan, recargan y miran son las que más ejercen: la primera medición dio **92,3 %** para `Game2D` y el cambio de idioma y de teclas del menú aparecían sin ejecutar; la herramienta ahora recoge lo ejecutado **antes de cada recarga** y arranca el perfilador de nuevo; (2) **el mapa de sentencias de `istanbul` no se puede sumar entre ejecuciones** que cortan un módulo de otra forma (dos versiones de `vite` lo hacen): se descubrió al sumar dos y dar menos que una sola; ahora se guarda y suma **por línea**; (3) la escena `resilience` **falla con el perfilador puesto** (mide el montón de memoria, y el perfilador guarda el suyo): lo que ejecuta después de esa comprobación —la pantalla de fallo tras 100 000 fotogramas malos— no está en la medición, aunque la escena lo cubre en la CI.
+
+### 10.3 Lo que se midió (70 de las 73 escenas, en un servidor de desarrollo, todas pasaron con el perfilador)
+
+| Área | Archivos | Líneas | Ejecutadas | % |
+|---|---|---|---|---|
+| `src/app` (el montaje) | 32 | 2 627 | 2 284 | **86,9** |
+| `src/render` | 20 | 1 578 | 1 506 | **95,4** |
+| `src/ui` | 46 | 3 194 | 3 016 | 94,4 |
+| `src/rigs` | 47 | 5 915 | 5 414 | 91,5 |
+| `src/gameplay`, `src/camera`, `src/vfx`, `src/combat`, `src/content` | 69 | 2 523 | 2 463 | 97,6 |
+| `src/enemies` | 26 | 1 897 | 1 081 | 57,0 *(las ramas de cada criatura: las ejercen las pruebas de integración, no las escenas)* |
+| **Todo `src/`** | **361 de 391** | **24 465** | **21 369** | **87,3** |
+
+**Los archivos que el montaje nunca ejecuta en una escena**, lo que la pregunta pedía saber:
+
+| Archivo | Por escenas | Por pruebas unitarias | Qué hay detrás |
+|---|---|---|---|
+| `app/Game2D.ts` | **92,8 %** (696 de 750 líneas) | 0 % | ver la lista de abajo |
+| `app/testHooks.ts` | 91,4 % | 0 % | solo para las escenas |
+| `render/Renderer2D.ts` | 95,6 % | **100 % de líneas y funciones, 92 % de ramas** (antes 0 %) | — |
+| `render/RoomArtView.ts` | **99,3 %** | 0 % | — |
+| los siete laboratorios | 87,2 % (`rigLab`) a 97,1 % (`stressLab`) | 0 % | herramientas de desarrollo; ninguno viaja en el paquete de tienda |
+
+**Las 54 líneas de `Game2D` que ninguna escena ejecuta** son, en su totalidad, **caminos de fallo o de borde**: que el sonido no arranque (575–583), que el arte no pueda empezar (621–627), el límite de tiempo de la cortina (592–593), el registro de un fotograma que falla (799–816: lo cubre `resilience` en la CI), el reintento de las capas (1247–1248, 989–990), `dispose()` (776–779 y 1497: solo lo llama la recarga en caliente del desarrollo) y la importación de `nativeApp` (696–700: solo existe dentro de una cáscara). **Los que sí eran riesgo real y no tenían escena** —que el código perezoso de los jefes o los *rigs* no llegue— se cubren ahora (§10.4).
+
+Los 30 archivos de `src/` que ninguna escena carga son, salvo cuatro, **tipos y re-exportaciones sin código** (`.d.ts`, interfaces, `index.ts`) **o los contratos nuevos de `src/platform/`** (que nada importa, por diseño); los cuatro con código son `app/crash.ts` (lo ejerce `resilience`, que quedó fuera de la medición), `app/nativeApp.ts` y `app/nativeStorage.ts` (solo existen dentro de una cáscara; las prueban pruebas unitarias contra dobles de la API documentada de los *plugins*) y `world/validateRoom.ts` (lo ejecutan las pruebas, no la página).
+
+### 10.4 Lo que se añadió, por riesgo real
+
+| Qué | Riesgo | Cómo |
+|---|---|---|
+| **`Renderer2D` sin GPU** (`tests/unit/render/renderer2D.test.ts`, 15 pruebas, con un `Application` falso) | El único sitio donde el juego habla con Pixi: las opciones con que arranca (WebGL y canvas, **nunca WebGPU**, sin ticker, **sin las extensiones que cuestan ≈ 16 KB del arranque**, sin antialiasing), la resolución hasta el techo de cada perfil (un teléfono a 3× no recibe 3×), el tamaño de un anfitrión sin medir, las barras de las pantallas anchas y estrechas, el cielo, el cuadro de la cámara, **el paralaje de cada capa contra su factor documentado**, y que **un fotograma posterior a `destroy()` no toque una aplicación muerta** | `vi.mock` de `Application`; los contenedores, *sprites* y gráficos son los de Pixi |
+| **La escena `rig-lab`** | De los siete laboratorios era el único que **ninguna escena abría**: un cambio en un *rig* o en el renderizador lo habría roto sin que nadie se enterara, y es donde se mira una criatura antes de ponerla en una sala | Los 34 *rigs* del registro, en dos poses, dibujados por el renderizador del juego: el laboratorio conoce todas las especies que el registro tiene (un *rig* nuevo aparece sin tocar el laboratorio), cada dibujo tiene un tamaño razonable (finito, no vacío, no enorme) y la página los pintó |
+| **La escena `chunk-failure`** | Lo que la medición halló: **ninguna escena hacía fallar una petición de código perezoso** (en un móvil, una red que falla), y por eso ninguna ejecutaba `requestBossViews` olvidando una petición fallida, la creación de un jefe sin su *rig* ni la vista vacía (`LateView`) que espera código que no llega | Rechaza desde el primer byte las vistas del jefe y los *rigs* en la cámara del Coloso: la página arranca, el guardián despierta y pelea (la simulación no espera a una imagen), los fotogramas siguen, el héroe responde al teclado, el toldo —que dibuja el código que no llegó— no está en pantalla y **la consola solo dice el rechazo**. Pasa en producción y en el servidor de desarrollo; para ello `ctx.open` admite `waitForCosmetics: false` |
+| **`Game2D` por pruebas unitarias: no se hizo** | Montarlo en un DOM de pruebas exige un renderizador falso, un lienzo 2D falso (sus texturas se pintan en uno), el sonido, los efectos, el arte y los *chunks* perezosos: **casi todo el montaje habría que fingirlo para probar lo que 73 escenas ya prueban en un navegador de verdad** y que, salvo las 54 líneas de arriba, ya está ejercido (92,8 %) | La decisión, y lo que la apoya: la medición. Si una tarea futura parte `Game2D` (P3-4), lo primero que habrá que extraer son sus decisiones puras (como se hizo con `frameCap`), que sí son fáciles de probar |
+
+**Lo que no se hizo en los laboratorios:** nada más. Seis de los siete tienen entre el 91 y el 97 % de sus líneas ejercidas por una escena de siempre; el que faltaba tiene la suya.
 
 ## 11. F4.9 · Los dos avisos de seguridad de las dependencias de desarrollo (P2-14) — ✅
 
@@ -383,7 +427,7 @@ Después de cada fase: la suite completa, las escenas E2E que tocan lo cambiado 
 | F2.6 accesibilidad | `202d07a`, `df6e8e5` | 198 579 | | 🔴 `controls` (dos escenas mías, §15.2) → 🔴 `play`: `frameRate` |
 | F3.7 arena piloto | `90876c5` (con `f7e946f`) | **199 172** (+593 B) | 288 · 6 265 | 🔴 `saves`: `audio` otra vez |
 | F4.8 + F4.10 cobertura y paquete | `adebb5d`, `d8ccfcd` | 198 809 (los mapas dejan de enlazarse) | 290 · 6 303 | 🔴 `play`: `frameRate` otra vez; **las otras 12, verdes** (incluidas las nuevas `package`, `rig-lab` y `canopy`) |
-| F4.9 + F4.8 (cierre) + F5 + F7 | ver el final del apartado | **195 069** (−3 740 B: el empaquetador nuevo) · paquete de tienda 192 728 | 292 · **6 344** | ver §15.2 |
+| F4.9 + F4.8 (cierre) + F5 + F7 | `0dc94ff`, `37e87f0` | **195 069** (−3 740 B: el empaquetador nuevo) · paquete de tienda 192 728 | 292 · **6 344** | 🟢 **los 13 trabajos** (ejecución nº 172): `check`, `budget`, `package`, los ocho grupos de escenas —con `chunk-failure`, `rig-lab`, `canopy` y la nueva `frameRate`— y Firefox y WebKit |
 
 ### 15.2 Los rojos de la CI de este prompt: cinco ejecuciones, y las cinco eran por escenas mías
 
