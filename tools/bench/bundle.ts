@@ -7,7 +7,8 @@ import { launchBrowser, startPreview } from '../e2e/harness';
  * (dev tooling, code-split), and the WebGPU / Canvas renderers Pixi only fetches when the platform asks for them — so
  * the size of `dist/` over-states what is loaded. This is the number the budget (docs/MIGRATION-2D.md §9: JS ≤ 200 KB gz) is about.
  */
-const server = await startPreview();
+// (`npm run bench:bundle -- dist-store` measures the package for a store: the same game without the tools of development)
+const server = await startPreview(process.argv[2]);
 const browser = await launchBrowser();
 const page = await (await browser.newContext({ viewport: { width: 844, height: 390 } })).newPage();
 const loaded: Array<{ url: string; raw: number; gz: number }> = [];

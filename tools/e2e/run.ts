@@ -11,6 +11,7 @@
  * until the CI's own limit cuts it off without saying which scene it was.
  */
 import { mkdirSync } from 'node:fs';
+import { collectCoverage, writeCoverage } from './coverage';
 import { launchBrowser, openPage, startPreview, startServer, type OpenedPage } from './harness';
 import { withDeadline } from './deadline';
 import { GROUPS } from './groups';
@@ -57,6 +58,7 @@ for (const scenario of selected) {
     async open(query = '', size) {
       // A page left open keeps its render loop running (software GL: it eats the CPU the next scenes need), so a scenario
       // that opens several pages in a row only ever has the latest one alive.
+      await collectCoverage(opened.current?.page, server.url);
       await opened.current?.page.context().close();
       opened.current = null;
       // `TROID_E2E_QUERY='&light=off'` adds a query to every page a run opens: the same scenario with an option on (to see what an option changes of what the scenario sees)
@@ -104,9 +106,11 @@ for (const scenario of selected) {
       await Promise.race([page.screenshot({ path: file }).then(() => console.error(`  the page as it was: ${file}`)), new Promise((resolve) => setTimeout(resolve, 5000))]).catch(() => undefined); // a page that is gone has nothing to show
     }
   }
+  await collectCoverage(opened.current?.page, server.url);
   await opened.current?.page.context().close();
 }
 
+writeCoverage();
 await browser.close();
 await server.close();
 if (failed) {

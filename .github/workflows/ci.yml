@@ -54,6 +54,34 @@ jobs:
       - run: npm run build
       - run: npm run bench:bundle
 
+  # The package that goes to a store (docs/PROMPT26-LOG.md F4.10): built without source maps and without the tools of development (the labs, the developer panel, the test hooks and the addresses that open any room with any ability), read file by
+  # file — nothing a store should not be handed, nothing named that is not there, a size it takes — and then started in a browser with an address made of every tool of development there is, to see that the page ignores them all.
+  # A job of its own: what it finds is a problem of the package, and must not be read as one of the budget or of a scene.
+  package:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: |
+          # (see the install of Chromium in the job of the budget: a stalled download must not leave `apt-get` holding the lock for the attempts that follow)
+          printf 'Acquire::http::Timeout "30";\nAcquire::Retries "3";\nDPkg::Lock::Timeout "180";\n' | sudo tee /etc/apt/apt.conf.d/99troid-ci > /dev/null
+          for attempt in 1 2 3; do
+            timeout --kill-after=15 420 npx playwright-core install --with-deps chromium && exit 0
+            echo "attempt $attempt did not finish; trying again"
+          done
+          exit 1
+      - run: npm run icons:check
+      - run: npx vite build --mode store
+      - run: npm run package:check
+      - run: npm run package:smoke
+
   # The game in a real browser (docs/PROMPT20-LOG.md, docs/PROMPT25-LOG.md): the production build, driven with real keyboard, pad and touch events in Chromium. EVERY scene of the suite runs here, in one of eight jobs side by side
   # (the runner draws with software and is ~3 times slower than a developer's machine, and from one run to the next it is up to twice as slow again: one after the other the scenes went past an hour, and five groups went from 15 to
   # 38 minutes): the groups are `tools/e2e/groups.ts`, balanced by the time each scene took on the runner, and a unit test fails when a scene belongs to none of them — until Prompt 25 only twenty of the sixty-nine were here, and a

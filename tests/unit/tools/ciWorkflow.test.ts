@@ -30,7 +30,7 @@ describe('the workflow of the CI keeps what Prompt 25 made of it (docs/PROMPT25-
   });
 
   it('has the jobs it is known by', () => {
-    expect(Object.keys(all).sort()).toEqual(['budget', 'check', 'e2e', 'engines']);
+    expect(Object.keys(all).sort()).toEqual(['budget', 'check', 'e2e', 'engines', 'package']);
   });
 
   it('gives every job a time limit: a hung test is a stop that says so, not six hours of a runner', () => {
@@ -51,7 +51,7 @@ describe('the workflow of the CI keeps what Prompt 25 made of it (docs/PROMPT25-
   });
 
   it('puts every job after the unit suite except the unit suite itself (no job runs on a base that does not pass)', () => {
-    for (const name of ['budget', 'e2e', 'engines']) expect(all[name], `job "${name}"`).toMatch(/needs:\s*check\b/);
+    for (const name of ['budget', 'e2e', 'engines', 'package']) expect(all[name], `job "${name}"`).toMatch(/needs:\s*check\b/);
     expect(all['check']).not.toMatch(/needs:/);
   });
 
@@ -64,7 +64,7 @@ describe('the workflow of the CI keeps what Prompt 25 made of it (docs/PROMPT25-
   });
 
   it('installs the browser with a limit for each attempt, because the download sometimes stalls — and a stalled download does not leave the next attempts without the dpkg lock', () => {
-    for (const name of ['budget', 'e2e', 'engines']) {
+    for (const name of ['budget', 'e2e', 'engines', 'package']) {
       expect(all[name], `job "${name}"`).toMatch(/timeout --kill-after=\d+ 420 npx playwright-core install/);
       // the run 162 lost its WebKit job to this: `timeout` killed the installer, `apt-get` went on holding the lock, and the two attempts that were left failed in two seconds
       expect(all[name], `job "${name}": apt gives up on a stalled transfer`).toMatch(/Acquire::http::Timeout/);
@@ -78,5 +78,15 @@ describe('the workflow of the CI keeps what Prompt 25 made of it (docs/PROMPT25-
       expect(text, `job "${name}"`).toMatch(/npm ci/);
       expect(text, `job "${name}"`).not.toMatch(/npm install/);
     }
+  });
+
+  it('builds the package for a store in a job of its own, reads it file by file and starts it in a browser (docs/PROMPT26-LOG.md F4.10)', () => {
+    expect(all['package']).toMatch(/vite build --mode store/);
+    expect(all['package']).toMatch(/npm run package:check/);
+    expect(all['package']).toMatch(/npm run package:smoke/);
+    expect(all['package']).toMatch(/npm run icons:check/);
+    // the budget is measured on the build the tests read, and no other job carries what the package job finds
+    expect(all['budget']).not.toMatch(/--mode store|package:/);
+    expect(all['e2e']).not.toMatch(/--mode store|package:/);
   });
 });

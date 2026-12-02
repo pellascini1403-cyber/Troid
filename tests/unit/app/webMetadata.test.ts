@@ -30,6 +30,23 @@ describe('the web manifest', () => {
     for (const icon of manifest.icons) expect(existsSync(resolve(root, 'public', icon.src)), icon.src).toBe(true);
   });
 
+  it('can be installed from the home screen of a phone (docs/PROMPT26-LOG.md F4.10): PNG icons of 192 and 512 px, a maskable one, and the 180 px icon that iOS reads from the page — all of the size they say', () => {
+    const icons = manifest.icons as Array<{ src: string; sizes: string; type: string; purpose?: string }>;
+    const png = (size: string, purpose: string): { src: string } | undefined => icons.find((i) => i.type === 'image/png' && i.sizes === size && (i.purpose ?? 'any') === purpose);
+    for (const [size, purpose] of [['192x192', 'any'], ['512x512', 'any'], ['512x512', 'maskable']] as const) {
+      const icon = png(size, purpose);
+      expect(icon, `a ${purpose} PNG of ${size}`).toBeDefined();
+      const bytes = readFileSync(resolve(root, 'public', icon!.src));
+      expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], icon!.src).toEqual(size.split('x').map(Number));
+    }
+    const touch = /<link[^>]*rel="apple-touch-icon"[^>]*href="\.\/([^"]+)"/.exec(html);
+    expect(touch, 'the page names an apple-touch-icon').not.toBeNull();
+    const bytes = readFileSync(resolve(root, 'public', touch![1]!));
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([180, 180]);
+    expect(String(manifest['categories'])).toBe('games');
+    expect(manifest['lang']).toBe('es');
+  });
+
   it('has the colours of the page: the theme and the background are those of the curtain the page shows first', () => {
     expect(manifest['theme_color']).toBe('#0b0d10');
     expect(manifest['background_color']).toBe('#0b0d10');

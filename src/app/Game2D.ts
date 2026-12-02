@@ -1426,42 +1426,47 @@ export class Game2D {
   // ------------------------------------------------------------------------------------------------------ debug
 
   private setupDebug(): void {
-    if (!this.options.debug && !import.meta.env.DEV) return;
-    listen(this.lifecycle, window, 'keydown', (e) => {
-      if (e.code !== 'Backquote') return;
-      e.preventDefault();
-      this.debug.toggle('panel'); // the panel reads the state when it is built, so the first press can come before its code
-      void this.loadTools();
-    });
-    if (this.options.debug) {
-      this.debug.set('panel', true);
-      void this.loadTools();
+    // (a package for a store has no developer panel: the key does nothing and no code for it is written — docs/PROMPT26-LOG.md F4.10)
+    if (__TROID_DEV_TOOLS__) {
+      if (!this.options.debug && !import.meta.env.DEV) return;
+      listen(this.lifecycle, window, 'keydown', (e) => {
+        if (e.code !== 'Backquote') return;
+        e.preventDefault();
+        this.debug.toggle('panel'); // the panel reads the state when it is built, so the first press can come before its code
+        void this.loadTools();
+      });
+      if (this.options.debug) {
+        this.debug.set('panel', true);
+        void this.loadTools();
+      }
     }
   }
 
   /** Fetches the developer tools the first time they are asked for (a player's first load never carries them). */
   private loadTools(): Promise<void> {
-    this.toolsRequest ??= import('./devTools').then(({ DevTools }) => {
-      if (this.closed) return;
-      this.tools = new DevTools(
-        {
-          session: this.session,
-          debug: this.debug,
-          actions: this.debugActions,
-          fps: this.fps,
-          counter: this.counter,
-          input: this.input,
-          renderer: this.renderer,
-          step: () => this.stepOnce(),
-          spawn: {
-            dummy: (x, y, facing) => void this.spawnDummy(x, y, { facing }),
-            slime: (x, y, facing) => void this.spawnSlime(x, y, facing),
+    if (__TROID_DEV_TOOLS__) {
+      this.toolsRequest ??= import('./devTools').then(({ DevTools }) => {
+        if (this.closed) return;
+        this.tools = new DevTools(
+          {
+            session: this.session,
+            debug: this.debug,
+            actions: this.debugActions,
+            fps: this.fps,
+            counter: this.counter,
+            input: this.input,
+            renderer: this.renderer,
+            step: () => this.stepOnce(),
+            spawn: {
+              dummy: (x, y, facing) => void this.spawnDummy(x, y, { facing }),
+              slime: (x, y, facing) => void this.spawnSlime(x, y, facing),
+            },
           },
-        },
-        document.getElementById('ui') ?? document.body,
-      );
-    });
-    return this.toolsRequest;
+          document.getElementById('ui') ?? document.body,
+        );
+      });
+    }
+    return this.toolsRequest ?? Promise.resolve();
   }
 
   /**
@@ -1489,13 +1494,16 @@ export class Game2D {
    * that none of the forty-odd closures it is made of weighs on the cold start.
    */
   private exposeTestHooks(): void {
-    void import('./testHooks').then(({ createTestHooks }) => {
-      if (this.closed) return;
-      (window as unknown as { __troid?: unknown }).__troid = createTestHooks(this, { effectiveKeys, lackedClips, requiredClips: PLAYER_VISUAL.required });
-    });
-    this.lifecycle.add(() => {
-      delete (window as unknown as { __troid?: unknown }).__troid;
-    });
+    // (a package for a store has no hooks: nothing is exposed on `window` and the chunk is never written — docs/PROMPT26-LOG.md F4.10)
+    if (__TROID_DEV_TOOLS__) {
+      void import('./testHooks').then(({ createTestHooks }) => {
+        if (this.closed) return;
+        (window as unknown as { __troid?: unknown }).__troid = createTestHooks(this, { effectiveKeys, lackedClips, requiredClips: PLAYER_VISUAL.required });
+      });
+      this.lifecycle.add(() => {
+        delete (window as unknown as { __troid?: unknown }).__troid;
+      });
+    }
   }
 
   /** A training dummy that joins the world at the end of the next tick (the developer tools and the test hooks place them). Answers its id. */

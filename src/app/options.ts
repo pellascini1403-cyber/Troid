@@ -54,7 +54,34 @@ export function arrivalWaitFromQuery(q: URLSearchParams): number | undefined {
   return ms >= 100 && ms <= 60_000 ? ms : undefined;
 }
 
+/**
+ * What the address of a page can ask of the package that goes to a store (docs/PROMPT26-LOG.md F4.10): the language and the touch controls — a person may choose those — and nothing else. The rest of `GameOptions` is the tools of development
+ * (open any room with any ability, start with the simulation stopped, read the art from another folder, expose `window.__troid`…): a store build has them at their defaults, whatever the address says.
+ */
+export function storeOptions(asked: GameOptions): GameOptions {
+  return {
+    unlock: [],
+    newGame: false,
+    debug: false,
+    hooks: false,
+    paused: false,
+    lang: asked.lang,
+    touch: asked.touch,
+    visual: 'auto',
+    vfx: 'auto',
+    light: 'auto',
+    adaptive: true,
+    audio: 'on',
+    camera: {},
+  };
+}
+
 export function optionsFromQuery(q: URLSearchParams): GameOptions {
+  const asked = askedOptions(q);
+  return __TROID_DEV_TOOLS__ ? asked : storeOptions(asked);
+}
+
+function askedOptions(q: URLSearchParams): GameOptions {
   return {
     room: q.get('room') ?? undefined,
     unlock: (q.get('unlock') ?? '').split(',').map((s) => s.trim()).filter(Boolean),

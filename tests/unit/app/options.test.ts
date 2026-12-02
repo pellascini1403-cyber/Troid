@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrivalWaitFromQuery, artIndexUrl, optionsFromQuery } from '@/app/options';
+import { arrivalWaitFromQuery, artIndexUrl, optionsFromQuery, storeOptions } from '@/app/options';
 
 describe('where the art is (?art= and the build)', () => {
   const base = 'https://troid.example/play/index.html';
@@ -65,5 +65,39 @@ describe('?arrival=<ms> (how long the world waits at the black of a change of zo
     for (const bad of ['', '99', '60001', '-5', '1.5', 'abc', '12 00', '1e3', '0x10']) expect(wait(bad), JSON.stringify(bad)).toBeUndefined();
     expect(arrivalWaitFromQuery(new URLSearchParams(''))).toBeUndefined();
     expect(optionsFromQuery(new URLSearchParams('arrival=2500')).arrivalWait).toBe(2500);
+  });
+});
+
+describe('the package for a store (docs/PROMPT26-LOG.md F4.10): what the address of a page may ask of it', () => {
+  const everything = optionsFromQuery(new URLSearchParams('hooks=1&debug=1&paused=1&new=1&room=mn_arena&unlock=dash,air_dash&art=art-test&visual=placeholder&vfx=procedural&light=off&adaptive=0&audio=off&arrival=500&vh=4&safe=44,47,21,47&lang=en&touch=1'));
+
+  it('in a build with the tools of development (the tests, the dev server, the CI) the address asks for all of it', () => {
+    expect(everything).toMatchObject({ hooks: true, debug: true, paused: true, newGame: true, room: 'mn_arena', unlock: ['dash', 'air_dash'], art: 'art-test', visual: 'placeholder', vfx: 'procedural', light: 'off', adaptive: false, audio: 'off', arrivalWait: 500, lang: 'en', touch: true, safe: '44,47,21,47' });
+  });
+
+  it('a store build keeps the language and the touch controls — a person may choose those — and gives every tool of development its default, whatever the address says', () => {
+    expect(storeOptions(everything)).toEqual({
+      unlock: [],
+      newGame: false,
+      debug: false,
+      hooks: false,
+      paused: false,
+      lang: 'en',
+      touch: true,
+      visual: 'auto',
+      vfx: 'auto',
+      light: 'auto',
+      adaptive: true,
+      audio: 'on',
+      camera: {},
+    });
+  });
+
+  it('opens no room as a playground, grants no ability, reads no other art and exposes no hooks', () => {
+    const store = storeOptions(everything);
+    expect(store.room).toBeUndefined();
+    expect(store.unlock).toEqual([]);
+    expect(store.art).toBeUndefined();
+    expect(store.hooks || store.debug || store.paused || store.newGame).toBe(false);
   });
 });

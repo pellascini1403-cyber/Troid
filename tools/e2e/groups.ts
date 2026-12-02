@@ -13,7 +13,7 @@
  *   journey     1 scene    7–10   the whole adventure in one page, replayed bit for bit
  *   controls    9 scenes   8–15   touch, the phone classes, the HUD, the settings, the words, the text that fits
  *   saves       9 scenes   8–13   the saved games, the tabs, the checkpoints, the devtools, the sound
- *   art        17 scenes   10     what is drawn: the hero and the rooms in art, the light, the effects, the cost
+ *   art        18 scenes   10     what is drawn: the hero and the rooms in art, the light, the effects, the cost
  *   fights     16 scenes   8–9    what is fought: the guardians, the bottles, the bolt, the hazards, the arrival at a room
  * Run one with `npm run test:e2e -- --prod --group=<name>`.
  */
@@ -29,6 +29,7 @@ export const GROUPS: Readonly<Record<string, readonly string[]>> = {
     'player-art',
     'player-anim',
     'player-lab',
+    'rig-lab',
     'player-r1',
     'environment',
     'art-performance',

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { chromium, type Browser, type BrowserContext, type Page, type ConsoleMessage } from 'playwright-core';
 import { createServer, preview, type PreviewServer, type ViteDevServer } from 'vite';
+import { startCoverage } from './coverage';
 
 /**
  * The Chromium to drive: `TROID_CHROMIUM` when it is set; the one preinstalled in the cloud container when it is there; else the one Playwright installed (`npx playwright-core install chromium`, which is what
@@ -25,10 +26,11 @@ export async function startServer(): Promise<DevServer> {
   return { url: url.replace(/\/$/, ''), close: () => server.close() };
 }
 
-/** Serves the PRODUCTION build (`dist/`) — proves relative base paths and copied assets work. */
-export async function startPreview(): Promise<DevServer> {
+/** Serves the PRODUCTION build (`dist/`, or the folder asked for: the package for a store is in `dist-store/`) — proves relative base paths and copied assets work. */
+export async function startPreview(outDir?: string): Promise<DevServer> {
   const server: PreviewServer = await preview({
     logLevel: 'error',
+    ...(outDir ? { build: { outDir } } : {}),
     preview: { host: '127.0.0.1', port: 5198, strictPort: false },
   });
   const url = server.resolvedUrls?.local[0];
@@ -76,6 +78,7 @@ export async function openPage(browser: Browser, url: string, opts: OpenOptions 
   });
   await opts.prepare?.(context);
   const page = await context.newPage();
+  await startCoverage(page); // (`TROID_COVERAGE=<dir>`: the profiler is on from the first byte the page loads; otherwise nothing)
   const errors: string[] = [];
   const warnings: string[] = [];
   page.on('console', (m: ConsoleMessage) => {
