@@ -42,7 +42,8 @@ const SIZE = { width: 844, height: 390, dpr: 1 };
 const UNLOCK = 'Digit9';
 
 type Audio = NonNullable<GameState['audio']>;
-interface Meter { peak: number; rmsMax: number; rmsMean: number; n: number }
+/** `held` is the loudest sample that went out over the window — all of them, from the audio thread (see `PROBE`) —; `peak` is the loudest of the polls of the page, which can miss a sound that is a tenth of a second long. */
+interface Meter { peak: number; rmsMax: number; rmsMean: number; n: number; held: number }
 /** What the page asked of a source when it started it (the probe installed before the page's own scripts). */
 interface Started { seconds: number; channels: number; loop: boolean; loopStart: number; loopEnd: number; rate: number }
 interface Probe { contexts: number; rates: number[]; offline: number; starts: Started[] }
@@ -67,6 +68,32 @@ const PROBE = `(() => {
   if (Base) window.AudioContext = class extends Base { constructor(...a) { super(...a); probe.contexts++; probe.rates.push(this.sampleRate); } };
   const Off = window.OfflineAudioContext;
   if (Off) window.OfflineAudioContext = class extends Off { constructor(...a) { super(...a); probe.offline++; } };
+  // THE PEAK HOLD: the polls of the page read the last 2048 samples (43 ms) of the output, and on a loaded runner the page polls every 100 ms or more, so the peak of a sound that lasts a tenth of a second is only sometimes read. A worklet on the
+  // audio thread sees EVERY sample: it is hung on the last node before the speakers, keeps the loudest and tells the page, which keeps the greatest it was told until it is asked (take). It is only ever read, it makes no sound of its own.
+  const hold = { max: 0, ready: false, tapped: false };
+  window.__hold = { take() { const v = hold.max; hold.max = 0; return v; }, get ready() { return hold.ready; } };
+  const HOLD_SOURCE = 'class Hold extends AudioWorkletProcessor { constructor() { super(); this.peak = 0; this.blocks = 0; } process(inputs) { for (const channel of inputs[0] || []) for (let i = 0; i < channel.length; i++) { const v = Math.abs(channel[i]); if (v > this.peak) this.peak = v; } if (++this.blocks >= 8) { this.port.postMessage(this.peak); this.peak = 0; this.blocks = 0; } return true; } } registerProcessor("hold", Hold);';
+  const connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (destination, ...rest) {
+    const done = connect.call(this, destination, ...rest);
+    if (!hold.tapped && Base && this.context instanceof Base && destination instanceof AudioDestinationNode) {
+      hold.tapped = true;
+      const ctx = this.context;
+      const from = this;
+      const url = URL.createObjectURL(new Blob([HOLD_SOURCE], { type: 'application/javascript' }));
+      ctx.audioWorklet.addModule(url).then(() => {
+        const node = new AudioWorkletNode(ctx, 'hold', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+        node.port.onmessage = (e) => { if (e.data > hold.max) hold.max = e.data; };
+        const mute = ctx.createGain();
+        mute.gain.value = 0;
+        connect.call(from, node);
+        connect.call(node, mute);
+        connect.call(mute, ctx.destination);
+        hold.ready = true;
+      }).catch(() => undefined);
+    }
+    return done;
+  };
   const start = AudioBufferSourceNode.prototype.start;
   AudioBufferSourceNode.prototype.start = function (...a) {
     const b = this.buffer;
@@ -101,9 +128,11 @@ const waitAudio = (page: Page, cond: string, timeout = 30000): Promise<unknown> 
 /** What came out of the speakers over `ms`: the loudest peak, the loudest and the mean rms (linear). */
 const listen = (page: Page, ms: number): Promise<Meter> =>
   page.evaluate(
-    `(async () => { const t0 = performance.now(); let peak = 0, rmsMax = 0, sum = 0, n = 0;
+    `(async () => { const t0 = performance.now(); let peak = 0, rmsMax = 0, sum = 0, n = 0; const hold = window.__hold; if (hold) hold.take();
       while (performance.now() - t0 < ${ms}) { const m = window.__troid.audioMeter(); if (m) { peak = Math.max(peak, m.peak); rmsMax = Math.max(rmsMax, m.rms); sum += m.rms * m.rms; n++; } await new Promise((r) => setTimeout(r, 12)); }
-      return { peak, rmsMax, rmsMean: Math.sqrt(sum / Math.max(1, n)), n }; })()`,
+      await new Promise((r) => setTimeout(r, 60)); // (the worklet tells the page every 23 ms: what it heard last arrives)
+      const held = hold && hold.ready ? Math.max(hold.take(), peak) : peak;
+      return { peak, rmsMax, rmsMean: Math.sqrt(sum / Math.max(1, n)), n, held }; })()`,
   ) as Promise<Meter>;
 /** Waits until nothing is heard (a sound and the tail of its echo have ended). */
 const hush = (page: Page, within = 8000): Promise<unknown> =>
@@ -252,6 +281,7 @@ async function sounds(ctx: Ctx): Promise<string> {
   const { page } = ctx;
   await page.keyboard.press(UNLOCK);
   await waitAudio(page, `a.engine.state === 'running' && a.loader.groups.core.state === 'ready'`);
+  await page.waitForFunction('window.__hold && window.__hold.ready', undefined, { timeout: 30000 }); // (the peak hold is on the graph: what is measured below is every sample, not the ones a poll happened to read)
   await levels(page, { music: 0, ambience: 0 }); // only the effects are looked at
   await hush(page);
   const idle = await listen(page, 300);
@@ -266,9 +296,10 @@ async function sounds(ctx: Ctx): Promise<string> {
     await hush(page, 12000);
     assert.equal((await audioOf(page)).engine.voices, 0, `${id}: and ends (no voice is left)`);
   }
-  const peak = (id: string): number => heard[id]!.peak;
-  // The meter is read by polling, from the page, while the machine also draws the game in software: on a loaded runner a poll can miss the few milliseconds in which a short sound peaks (a footstep is a tenth of a second). A peak is only ever
-  // UNDER-read, never over-read, so when the order of the mix looks inverted (a footstep over a blow) the sounds involved are measured again — up to twice — and the highest peak of each is kept: a real inversion survives that, a missed poll does not.
+  const peak = (id: string): number => heard[id]!.held;
+  // The peak of each sound is the loudest SAMPLE that went out while it played (`held`: a worklet on the audio thread, see `PROBE`), not the loudest of the polls of the page: the page also draws the game in software, and on a loaded runner a poll can miss the few
+  // milliseconds in which a short sound peaks (a footstep is a tenth of a second) — it failed the CI run 170 that way, after the sounds had been measured three times. What is left that varies is the random throw of level each play has (±1.5 dB at most), so when the
+  // order of the mix looks inverted the sounds involved are played again — up to twice — and the highest peak of each is kept: a real inversion survives that, a throw of the dice does not.
   const inverted = (): boolean =>
     !(peak('hero.step.stone') < peak('hero.slash.1') && peak('ui.tap') < peak('hit.heavy') && peak('hero.slash.1') < peak('hero.hurt.heavy') * 1.2 && peak('hit.light') < peak('hit.heavy') * 1.3);
   for (let again = 0; again < 2 && inverted(); again++) {
@@ -278,7 +309,7 @@ async function sounds(ctx: Ctx): Promise<string> {
       const again1 = await listen(page, Math.min(1800, INDEX.sounds[id]!.variants[0]!.seconds * 1000 + 200));
       await hush(page, 12000);
       const was = heard[id]!;
-      heard[id] = { peak: Math.max(was.peak, again1.peak), rmsMax: Math.max(was.rmsMax, again1.rmsMax), rmsMean: Math.max(was.rmsMean, again1.rmsMean), n: was.n + again1.n };
+      heard[id] = { peak: Math.max(was.peak, again1.peak), rmsMax: Math.max(was.rmsMax, again1.rmsMax), rmsMean: Math.max(was.rmsMean, again1.rmsMean), n: was.n + again1.n, held: Math.max(was.held, again1.held) };
     }
   }
   for (const id of KINDS) {
