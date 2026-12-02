@@ -32,6 +32,7 @@ import { hud } from './scenarios/hud';
 import { interaction } from './scenarios/interaction';
 import { language } from './scenarios/language';
 import { lava } from './scenarios/lava';
+import { canopy } from './scenarios/canopy';
 import { lighting } from './scenarios/lighting';
 import { magic } from './scenarios/magic';
 import { mobile } from './scenarios/mobile';
@@ -73,4 +74,4 @@ import { world, worldArt } from './scenarios/world';
  * EVERY SCENARIO OF THE END-TO-END SUITE, in the order a whole run plays them. The runner (`run.ts`) and the test that keeps the CI's partition honest (`tests/unit/tools/e2eGroups.test.ts`) read
  * the same list: a scenario is added here once, and `groups.ts` is where it is given to a CI job.
  */
-export const ALL: Scenario[] = [assets, playerArt, playerAnim, playerLab, playerR1, audioCues, audio, environment, artPerformance, cost, adaptive, frameRate, roomArt, movement, crouch, combat, slime, r1, room, rooms, death, render, camera, sprites, vfx, vfxArt, lighting, fallbacks, boot, stress, touch, touchEditor, gamepad, hud, magic, bolt, bottles, bottle4, progression, interaction, devtools, language, vertical, transition, arrival, world, worldArt, boss, bossDeath, checkpoint, save, settings, pause, pauseMap, pauseZone, slots, tabs, accessibility, hazard, lava, mobile, finale, fullrun, ending, focus, resilience, readable, privacy, soak, textFit];
+export const ALL: Scenario[] = [assets, playerArt, playerAnim, playerLab, playerR1, audioCues, audio, environment, artPerformance, cost, adaptive, frameRate, roomArt, movement, crouch, combat, slime, r1, room, rooms, death, render, camera, sprites, vfx, vfxArt, lighting, fallbacks, boot, stress, touch, touchEditor, gamepad, hud, magic, bolt, bottles, bottle4, progression, interaction, devtools, language, vertical, transition, arrival, world, worldArt, boss, bossDeath, canopy, checkpoint, save, settings, pause, pauseMap, pauseZone, slots, tabs, accessibility, hazard, lava, mobile, finale, fullrun, ending, focus, resilience, readable, privacy, soak, textFit];

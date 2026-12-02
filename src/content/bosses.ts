@@ -137,7 +137,8 @@ export const CRYSTAL_COLOSSUS: BossDefinition = {
     rockfall: atk({
       attack: blow({ id: 'colossus_rockfall', startup: 46, active: 18, recovery: 70, knockback: { x: 4, y: 7 } }),
       handler: 'eruptions',
-      params: { offsets: [0], offsets2: [0, -5, 5], random: 3, width: 2, height: 15, gap: 3.4 },
+      // `falls`: these are rocks from the roof, so a canopy of the arena stops them and each one cracks it (docs/PROMPT26-LOG.md F3.7)
+      params: { offsets: [0], offsets2: [0, -5, 5], random: 3, width: 2, height: 15, gap: 3.4, falls: 1 },
       weight: [2, 2],
       exposes: false,
     }),

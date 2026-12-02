@@ -60,6 +60,7 @@ import type { GuardianArt, GuardianLike } from '@/render/GuardianView';
 import { LateView } from '@/render/LateView';
 import { EnemyShotView, type EnemyShotLike } from '@/render/EnemyShotView';
 import { SealView, type SealLike } from '@/render/SealView';
+import type { PieceLike } from '@/render/PieceView';
 import { InteractableViews } from '@/render/InteractableViews';
 import { ProceduralActor, type CreatureArt } from '@/render/ProceduralActor';
 import { ProjectileView, type ProjectileLike } from '@/render/ProjectileView';
@@ -464,6 +465,8 @@ export class Game2D {
       enemyshot: (e) => new EnemyShotView(e as unknown as EnemyShotLike, this.vfxArt?.atlas ?? vfxAtlas),
       // the sigil of a seal (S28): violet light in front of the door it holds
       seal: (e) => new SealView(e as unknown as SealLike),
+      // a canopy of crystal in the chamber of a boss (docs/PROMPT26-LOG.md F3.7): it travels with the boss views, so it is drawn the moment they are in
+      piece: (e) => (this.bossViews ? new this.bossViews.PieceView(e as unknown as PieceLike) : new LateView(loadBossViews().then((m) => () => new m.PieceView(e as unknown as PieceLike)))),
       // the boss (S29): an abstract column of ink with a violet crest, and the warnings of its attacks on the floor
       // (its code is a chunk of its own: a boss that wakes before it has arrived is drawn the moment it does)
       guardian: (e) => {

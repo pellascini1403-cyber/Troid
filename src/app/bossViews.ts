@@ -5,4 +5,6 @@
  */
 export { BossView, type BossLike } from '@/render/BossView';
 export { GuardianView, type GuardianLike } from '@/render/GuardianView';
+/** The canopies of crystal in the chamber of a boss (docs/PROMPT26-LOG.md F3.7): only a boss's room has them, so they are drawn by code that travels with the bosses'. */
+export { PieceView, type PieceLike } from '@/render/PieceView';
 export { BossBarView } from '@/ui/hud/BossBarView';

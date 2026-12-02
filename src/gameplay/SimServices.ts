@@ -12,6 +12,7 @@ import type { AbilitySystem } from '@/progression/AbilitySystem';
 import type { CollisionWorld, KinematicBody } from '@/world/collision';
 import type { GameEvents } from './events';
 import type { SimEntity } from './SimEntity';
+import type { ArenaPieces } from './ArenaPieces';
 
 /** Read-only view of the player for AI, camera and triggers. */
 export interface PlayerTarget {
@@ -33,6 +34,8 @@ export interface SimServices {
   readonly abilities: AbilitySystem;
   readonly collision: CollisionWorld;
   readonly combat: CombatSystem;
+  /** The pieces of the arena that the guardian's attacks wear down and that stand between the hero and what falls (F3.7): none in most rooms. */
+  readonly pieces: ArenaPieces;
   /** The player's magic bar, bottles and equipped card: resources, independent of each other (docs/GAME-SPEC-2D.md §10–§11). */
   readonly magic: Magic;
   readonly bottles: BottleSet;

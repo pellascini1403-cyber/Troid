@@ -59,6 +59,8 @@ export interface GameEvents extends CombatEvents {
   /** A boss fell (its `actor:died` is what sets the defeat flag; this is the event the interface listens to). */
   'boss:defeated': { id: string; defId: string; x: number; y: number };
   /** A seal turned a blow away (the sword, or any attack it does not accept): `x, y` is where it landed, `direction` the way the blow was going, `shake` the strength of the jolt. */
+  /** A rock fell on a piece of the arena (F3.7): `hp` is what is left of it (0: it broke on this one), `x, y` where it landed. */
+  'piece:hit': { id: string; x: number; y: number; hp: number; max: number };
   'seal:rejected': { id: string; attackId: string; x: number; y: number; direction: 1 | -1; shake: number };
   /** The hero rested at a checkpoint: it is where they come back after a defeat now. `x, y` is where they stand (the effect plays there). */
   'checkpoint:set': { room: string; entry: string; x: number; y: number };

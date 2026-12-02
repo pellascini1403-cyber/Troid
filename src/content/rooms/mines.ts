@@ -221,6 +221,13 @@ export function arena(): RoomDefinition {
         { id: 'arena_door_e', solid: 'door_e', closeWhen: '~fight:mn_boss' },
       ],
       bosses: [m.boss('colossus', 'boss_colossus', 'k', { from: 'l', to: 'r', top: 14 }, { defeatFlag: 'defeated:mn_boss', fightFlag: '~fight:mn_boss' })],
+      // THE PILOT ARENA (docs/PROMPT26-LOG.md F3.7): two canopies of crystal in the middle of the floor, 2.6 m up. The rocks the Colossus brings down from the roof stop on them — a hero beneath is not hit — and each rock that lands on one cracks it: six, and
+      // it breaks. (Three was too few: the rocks that fall where they like, a fifth of the floor being canopy, spent both before the middle of the fight without the hero ever using them; with six the cover lasts for whoever keeps it for the second half
+      // of the fight, when there are half as many rocks again, and runs out for whoever shelters under it at every rain.) The stomp and the shards do not care for it, and a hero ON a canopy takes the rock.
+      pieces: [
+        { id: 'canopy_w', x0: 29.5, y0: 4.2, x1: 34.5, y1: 4.6, hp: 6 },
+        { id: 'canopy_e', x0: 37.5, y0: 4.2, x1: 42.5, y1: 4.6, hp: 6 },
+      ],
       camera: { bounds: m.grid, zones: [{ id: 'arena', rect: rect(11.5, 1, 64.5, 16), bounds: rect(7, 0, 67, 26), viewHeight: 15, smoothTime: 0.8, whenClear: 'defeated:mn_boss' }] },
       exits: [m.exitSide('west', 'west', 'a', { room: 'mn_approach', entry: 'east' }), m.exitSide('east', 'east', 'b', { room: 'sp_foot', entry: 'west' }, { requires: 'defeated:mn_boss' })],
       interactables: [{ ...teach(m, 'relic_brew', 'v'), whenSet: 'defeated:mn_boss' }],

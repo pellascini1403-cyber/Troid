@@ -23,7 +23,7 @@ Dos precisiones que el encargo no hacía, y que se dicen aquí para no arrastrar
 | F2.4 Modo de 30 FPS | P2-7 | ✅ §6 |
 | F2.5 Sonido con mando | P2-8 | ✅ §7 |
 | F2.6 Accesibilidad | P2-9 | ✅ §8 |
-| F3.7 Arena piloto | P2-5 | ◻ |
+| F3.7 Arena piloto | P2-5 | ✅ §9 |
 | F4.8 Cobertura de `Game2D`, `Renderer2D` y laboratorios | P2-11 | ◻ |
 | F4.9 `vite` y `happy-dom` | P2-14 | ◻ |
 | F4.10 Paquete de producción | P2-12, P2-13 | ◻ |
@@ -203,3 +203,67 @@ Para quien oye con un oído o con un solo auricular: el último nodo antes de lo
 - **El zoom del navegador** sigue impedido por el *viewport* (`user-scalable=no`, propio de un juego de lienzo): su compensación es ahora el tamaño del texto y el del HUD.
 
 **Lo que no se pudo ver:** a una persona con baja visión, con un solo oído o con movilidad reducida jugando con estas opciones, ni un lector de pantalla real. Arranque en frío: 198 216 → 198 579 B (+363 B: tres campos del guardado, el pliegue del estilo, el retén del agachado y la aplicación de las opciones); 2 125 B antes de la reserva.
+
+## 9. F3.7 · Arena piloto: los toldos de cristal del Coloso (P2-5) — ✅
+
+**Lo pedido:** *una* arena representativa que aproveche a su jefe, con consecuencias reales en el combate (no decoración), que no sea igual para todos los guardianes, y que se pueda extender; sin rediseñar guardianes ni criaturas. **Lo hecho:** la cámara del Coloso de Cristal (`mn_arena`) tiene ahora **dos toldos de cristal**, y las rocas que el Coloso hace caer del techo se detienen en ellos.
+
+### 9.1 Por qué esta arena y esta regla
+
+- **El Coloso tiene el ataque más «de arena» del juego:** un techo a 26 m del que caen columnas de roca de 2 m de ancho (`colossus_rockfall`: una sobre la heroína y tres al azar en la primera fase; tres sobre la heroína y tres al azar en la segunda), avisadas con marcas en el suelo. Hasta ahora la cámara era **53 m de suelo plano**: la única respuesta a la lluvia era correr. La arena no tenía ninguna decisión propia.
+- **No hubo que rediseñar nada:** las columnas ya eran datos (`eruptions`, `src/enemies/boss/handlers.ts`). Ni un número del ataque cambió (aviso, daño, anchos, alturas, pesos).
+- **No es decoración:** tres consecuencias reales —
+  1. *Cobijo:* una columna que cae sobre un toldo se **detiene** ahí; quien está debajo no recibe la roca.
+  2. *Se gasta:* cada roca que cae sobre un toldo es un golpe (6 en cada uno) y al sexto **se rompe** —deja de ser suelo y deja de ser techo—. Las rocas caen donde caen: las tres «al azar» también desgastan el toldo que nadie usa. Quien se queda debajo toda la pelea lo agota; quien lo guarda para la segunda mitad (el doble de rocas por tanda) lo encuentra a medias.
+  3. *El alto está expuesto:* quien está **encima** del toldo recibe la roca (la parte de la columna que queda por encima de su cara superior sigue siendo peligrosa). Subirse (un salto normal desde el suelo basta: ápice 5,12 m, la cara superior está a 4,6 m, el suelo a 2) es una decisión, no un refugio.
+- **No es igual para todos los guardianes:** los datos viven en la **sala** (`pieces`) y el ataque del guardián se apunta con `falls: 1`. Las otras nueve arenas y sus guardianes **no cambian ni una línea** (`encounters` lo confirma: el guion sigue venciendo a los seis guardianes del motor en cuatro semillas); el temblor y las esquirlas del propio Coloso **no respetan** los toldos (no caen del techo).
+
+### 9.2 La regla, con precisión
+
+- Dos toldos de 5 × 0,4 m a 2,6 m del suelo (x 29,5–34,5 y 37,5–42,5), 6 golpes cada uno (con 3, los dos se gastaban antes de la mitad de la pelea con la heroína sin haberlos usado: se midió y se subió a 6, no se tocó otra cosa).
+- Un toldo es un **saledizo de una sola vía** como los de las otras salas: se sube a él saltando desde abajo (nunca atrapa un salto), se pisa, y se puede bajar de él. Al romperse se desactiva.
+- Una columna que cae se **parte** en lo que sigue siendo peligroso: la parte a la izquierda del toldo, la de la derecha y, sobre él, lo que queda por encima de su cara superior (`ArenaPieces.shelter`). Una columna que cae sobre un toldo roto no se detiene.
+- **Nada se guarda:** la sala se construye otra vez, con los toldos enteros, cada vez que se entra (también tras morir y volver): una pelea empieza con su cobijo.
+- Las rocas hacen ruido de piedra (el mismo evento `seal:rejected` que ya sonaba y sacudía la cámara: el sonido, el temblor y las partículas vienen de código que ya existía).
+
+### 9.3 Lo que cambió (qué archivos)
+
+| Capa | Archivos |
+|---|---|
+| Datos | `world/RoomDefinition.ts` (`PieceDef`, `pieces?`), `world/validateRoom.ts` (`piece-box`, `piece-outside`, `piece-hp`, `piece-overlaps`, id único), `content/rooms/mines.ts` (los dos toldos), `content/bosses.ts` (`falls: 1`) |
+| Simulación | `gameplay/ArenaPieces.ts` (nuevo: `ArenaPiece` es una entidad, `shelter`, `crush`), `gameplay/GameSession.ts` (se construyen con la sala), `gameplay/SimServices.ts`, `gameplay/events.ts` (`piece:hit`), `enemies/boss/handlers.ts` (`submitFalling`, `crush`, parámetro `falls`), `enemies/boss/Boss.ts` |
+| Vista | `render/PieceView.ts` (nuevo, en el *chunk* diferido `app/bossViews`), `app/Game2D.ts` (la fábrica `piece`) |
+| Pruebas | `tests/unit/gameplay/arenaPieces.test.ts` (14), `tests/unit/render/pieceView.test.ts` (10), `tests/unit/world/validateRoom.test.ts` (+1), `tests/integration/arenaPieces.test.ts` (5, con el Coloso de verdad), escena E2E `canopy` (grupo `fights`), ganchos `state().pieces` y `advanceActors` |
+
+### 9.4 Lo que se comprobó
+
+- ✅ **Con el Coloso de verdad** (`tests/integration/arenaPieces.test.ts`, la cámara real): una heroína bajo el toldo **no recibe ni una roca** mientras está en pie; cada roca que cae es **una grieta** (6, 5, 4, 3, 2, 1, 0: de una en una); **al romperse, la siguiente roca sí la golpea y ninguna lo hizo antes**; encima del toldo la roca golpea y el toldo se agrieta igual; en descampado la roca apuntada cae una y otra vez; los toldos vuelven enteros al reconstruir la sala.
+- ✅ **En un navegador real** (escena `canopy`, 1 000 × 500, producción): el toldo **se ve** (2 595 px de cristal pálido en la franja de su losa; 0 px cuando se rompió y sus trozos cayeron), el toldo oeste se rompió tras **1 070 ticks** de cobijo y el este quedaba con 3 de 6; una roca golpeó a la heroína, **después**. Determinista: las dos ejecuciones dieron los mismos 1 070 ticks.
+![Los toldos de cristal en el juego real: entero, la roca que cae, tres golpes, cinco golpes, el que rompe, y lo que queda](img/prompt26/canopy.jpg)
+
+- ✅ **No cambia la pelea para quien esquiva** (el jugador de guion que lee los avisos, 12 semillas, con y sin toldos): **idéntico en todo** —12/12 victorias, 43,1 s, 1,50 puntos de vida perdidos, 0 rocas que le toquen—; el toldo recibió 5,08 rocas por pelea sin que a nadie le sirviera. **Esto es lo esperado:** las pruebas sólo se distinguen si alguien recibe una roca, y el guion nunca la recibe. La pelea no es ni más fácil ni más difícil para quien juega bien; **lo que cambia es lo que se puede hacer**.
+- ✅ **Quien se queda bajo el toldo** (una heroína sujeta en x = 32 con la vida devuelta cada tick, 12 semillas, 60 s): **con toldo** la primera roca llega a los **33,1 s** (el toldo se rompe a los 33,1 s en las 12) y caen **5,08 rocas** en el minuto; **sin toldo** la primera llega a los **6,7 s** y caen **10,0**. En el cobijo la primera roca **tarda casi cinco veces más** en llegar y **caen la mitad** de las rocas del primer minuto; **y se acaba** a los 33 s (contados desde que despierta el Coloso): tres cuartos de una pelea que el guion gana en 43 s, de modo que está pensado como un respiro y no como una guarida (la intención es de diseño: no se midió a nadie intentando ganar desde debajo).
+- ✅ Sigue en pie todo lo demás: `encounters` (el guion vence a los seis guardianes en cuatro semillas), `world/mines`, `fullrun` (el recorrido entero), todos los *soaks* y la suite completa (287 archivos, 6 255 pruebas, **todas verdes**; con las 10 de la vista y la escena `canopy`, 6 265 + 1 escena).
+
+### 9.5 Lo que costó (medido, en producción)
+
+| Qué | Cifra |
+|---|---|
+| Arranque en frío (el código de la simulación va en el *chunk* principal) | 198 579 → **199 172 B** (+593 B; **1 532 B** antes de la reserva, 5 628 antes del techo de 204 800) |
+| Vista (`PieceView`, *chunk* diferido de los jefes: no cuenta para el arranque) | `bossViews` 5 089 → 6 082 B gz (+993 B, se pide con los efectos) |
+| Llamadas de dibujo (GL, las dos losas) | +3,8 por imagen (17,6 con los toldos, 13,8 sin ellos: 5 `Graphics` cada uno, 2 mezclas aditivas) |
+| CPU de la vista | **0,17 µs** por toldo y fotograma (200 000 llamadas a `sync`) |
+| Pruebas | +30 pruebas y +1 escena E2E (≈ 10 s); la escena `fights` de la CI pasa de 15 a 16 escenas |
+
+### 9.6 Cómo extenderlo a otra arena (receta)
+
+1. **Los datos van en la sala.** En el `RoomDefinition` de la arena, `pieces: [{ id, x0, y0, x1, y1, hp }]` (metros; el validador rechaza una caja vacía o fuera de la sala, un `hp` que no sea un entero ≥ 1, un id repetido o una pieza dentro de un sólido).
+2. **El ataque se apunta, no todos.** Un ataque `eruptions` cuyas columnas son *rocas del techo* lleva `falls: 1` en sus parámetros. Un ataque nuevo que caiga de arriba llama a `c.submitFalling(rect)` en vez de `c.submit(rect)` y a `c.crush(x0, x1)` al empezar el golpe. Los demás ataques —incluidos los géiseres que *salen* del suelo— no cambian.
+3. **La vista ya está:** cualquier entidad de tipo `piece` se dibuja como un toldo de cristal. Otra materia (madera, hielo, hierro) sería un campo `look` de `PieceDef` y una variante en `PieceView`; **no se construyó** porque hoy sólo hay una arena con piezas.
+4. **Las pruebas se copian de `tests/integration/arenaPieces.test.ts`:** la cámara real, el guardián real, la heroína sujeta y con la vida devuelta, y se cuenta cada golpe (quién y de qué ataque).
+5. **Qué medir antes de dar por buena otra arena:** cuánto aguanta el cobijo bajo una heroína sujeta (aquí 33 s de una pelea de ~43 s para quien esquiva) y que la pelea del guion siga siendo la misma; si el cobijo dura más que la pelea del guion, hay que bajar su `hp`.
+
+### 9.7 Lo que no se hizo
+
+- Sólo **una** arena (la pedida): las demás quedan como estaban. Otros guardianes admitirían otra regla (un peligro que cambia con el avance de la pelea, un suelo que cae, plataformas que se rompen); cada una sería otra decisión de diseño, no una configuración.
+- **No se oyó ni se vio a una persona jugándola:** los números son los de un guion y los de un navegador sin GPU. La pregunta que sigue abierta es **si 6 golpes es el equilibrio que alguien sentiría justo**: se eligió con el criterio de arriba (el cobijo cubre la primera mitad de la pelea sin ser eterno), no con jugadores.

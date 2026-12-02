@@ -85,6 +85,18 @@ describe('validateRoom', () => {
     expect(codes(room({ gates: [{ id: 'g1', solid: 'door', openWhen: '' }] }))).toContain('empty-flag');
   });
 
+  it('the pieces of an arena (F3.7) have a unique id, a box inside the room, a whole number of hits, and are not inside a solid', () => {
+    const piece = { id: 'canopy', x0: 10, y0: 4.2, x1: 15, y1: 4.6, hp: 3 };
+    expect(codes(room({ pieces: [piece] }))).toEqual([]);
+    expect(codes(room({ pieces: [piece, { ...piece, x0: 30, x1: 34 }] }))).toContain('duplicate-id');
+    expect(codes(room({ pieces: [{ ...piece, x1: 10 }] }))).toContain('piece-box');
+    expect(codes(room({ pieces: [{ ...piece, y1: Number.NaN }] }))).toContain('piece-box');
+    expect(codes(room({ pieces: [{ ...piece, x1: 80 }] }))).toContain('piece-outside');
+    expect(codes(room({ pieces: [{ ...piece, hp: 0 }] }))).toContain('piece-hp');
+    expect(codes(room({ pieces: [{ ...piece, hp: 1.5 }] }))).toContain('piece-hp');
+    expect(codes(room({ pieces: [{ ...piece, x0: 49, x1: 52, y0: 2, y1: 2.4 }] })), 'a canopy inside the door of the room').toContain('piece-overlaps');
+  });
+
   it('a gate may open with a flag from another room when it is declared external', () => {
     const r = room({ gates: [{ id: 'g1', solid: 'door', openWhen: 'pickup:elsewhere' }] });
     expect(codes(r)).toContain('gate-flag');

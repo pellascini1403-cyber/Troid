@@ -409,6 +409,11 @@ export class Boss extends Actor implements SimEntity, Combatant {
       heroY: () => self.sim?.player.body.y ?? self.body.y,
       heroFacing: () => self.sim?.player.facing ?? 1,
       submit: (rect, facing = self.facing) => self.submitRect(rect, facing),
+      submitFalling: (rect, facing = self.facing) => {
+        const parts = self.sim?.pieces.shelter(rect) ?? [rect];
+        for (const r of parts) self.submitRect(r, facing);
+      },
+      crush: (x0, x1) => self.sim?.pieces.crush(x0, x1),
       submitMelee: () => self.submitRect(attackRect(spec().attack, self.body.x, self.body.y, self.facing, { x0: 0, y0: 0, x1: 0, y1: 0 }), self.facing),
       throwShot: (shot: ShotSpec, x, y, facing) => void self.sim?.spawn(new EnemyShot(self.sim.newId('shot'), shot, self.id, x, y, facing)),
       strike: (x, w) => self.sim?.bus.emit('boss:strike', { id: self.id, defId: self.def.id, attack: spec().attack.id, x, y: self.home.y, w }),

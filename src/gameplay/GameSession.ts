@@ -36,6 +36,7 @@ import { DEFAULT_TRANSITION, RoomTransition, type TransitionDefinition, type Tra
 import { Seal } from './Seal';
 import type { SimEntity } from './SimEntity';
 import type { SimServices } from './SimServices';
+import { ArenaPieces } from './ArenaPieces';
 
 /** Who fights in a room and may hold something shut: an enemy, the Ink Warden, a data-driven guardian — told apart by `kind`, not by class, so the session needs no code of the guardians that come after the Warden to know them. */
 type Fighter = Actor & SimEntity & { readonly health: { readonly dead: boolean }; readonly home: Readonly<{ x: number; y: number }> };
@@ -112,6 +113,8 @@ export class GameSession implements SimServices {
   readonly death: DeathFlow;
   /** The zones of the current room that hurt the hero (spikes): they submit their hitboxes to combat every tick the hero stands in one. */
   readonly hazards = new HazardSystem();
+  /** The pieces of this room that the guardian wears down (F3.7); empty in a room that has none. Made again, whole, every time the room is built. */
+  pieces: ArenaPieces = new ArenaPieces([], this.collision, { hit: () => undefined });
   /** Walking out of a room into the next: fade out → swap → fade in, one at a time and with the player's control held (docs/PROMPT6-LOG.md S23). */
   readonly transition: RoomTransition;
   /** World memory that outlives room visits and deaths: defeated guardians, opened doors (docs/GAME-SPEC-2D.md §14.3). */
@@ -519,6 +522,14 @@ export class GameSession implements SimServices {
     this.placeSpawns(room);
     this.placeBosses(room);
     this.placeSeals(room);
+    this.pieces = new ArenaPieces(room.pieces ?? [], this.collision, {
+      hit: (p, x, y) => {
+        this.bus.emit('piece:hit', { id: p.id, x, y, hp: p.hp, max: p.max });
+        // the stone answers the rock: the same sound as a seal turning a blow away, there (the boss's strike has already sounded the fall)
+        this.bus.emit('seal:rejected', { id: `piece:${p.id}`, attackId: 'rockfall', x, y, direction: 1, shake: p.hp <= 0 ? 0.6 : 0.3 });
+      },
+    });
+    for (const piece of this.pieces.pieces) this.addEntity(piece);
     this.hazards.setRoom(room.hazards);
     this.applyGates(false);
     this.interaction.setRoom(room.interactables ?? []);

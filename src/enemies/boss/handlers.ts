@@ -49,6 +49,13 @@ export interface BossCtx {
   /** The attack's own hitbox in front of the body. */
   submitMelee(): void;
   throwShot(spec: ShotSpec, x: number, y: number, facing: 1 | -1): void;
+  /**
+   * A hitbox that FALLS from above (a rock from the roof): the part of the rectangle that a piece of the arena — a canopy of crystal — does not stand in the way of is submitted, as any hitbox is. Without pieces in the room it is `submit`
+   * (docs/PROMPT26-LOG.md F3.7).
+   */
+  submitFalling(rect: Rect, facing?: 1 | -1): void;
+  /** Something fell on `x0 … x1`: the pieces of the arena under it take a hit (F3.7). */
+  crush(x0: number, x1: number): void;
   /** `boss:strike`: the effects hang a mark at `x`. */
   strike(x: number, w: number): void;
   /** `enemy:telegraph` at `x`: a ring on the floor (an effect only). */
@@ -201,11 +208,20 @@ const eruptions: BossHandler = {
     }
   },
   begin(c) {
-    for (const m of c.marks) c.strike(m.x, m.w);
+    const falls = c.num('falls', 0) > 0;
+    for (const m of c.marks) {
+      c.strike(m.x, m.w);
+      if (falls) c.crush(m.x - m.w / 2, m.x + m.w / 2); // rocks that fall wear down what they fall on
+    }
   },
   tick(c, t) {
     const h = c.num('height');
-    for (const m of c.marks) c.submit(column(c, m, h));
+    // an attack whose columns are rocks from the roof (`falls`) is stopped by what stands between them and the floor; a geyser from the floor is not
+    const falls = c.num('falls', 0) > 0;
+    for (const m of c.marks) {
+      if (falls) c.submitFalling(column(c, m, h));
+      else c.submit(column(c, m, h));
+    }
     return t + 1 >= c.spec.attack.active;
   },
   end: none,

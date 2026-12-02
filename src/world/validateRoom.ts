@@ -119,6 +119,14 @@ export function validateRoom(room: RoomDefinition, refs: RoomRefs): RoomIssue[] 
     if (g.openWhen === undefined && g.closeWhen === undefined) add('gate-no-flag', `gate "${g.id}" has neither a flag that opens it nor one that shuts it: it would never change`);
   }
 
+  unique('piece', (room.pieces ?? []).map((pc) => pc.id));
+  for (const pc of room.pieces ?? []) {
+    if (![pc.x0, pc.y0, pc.x1, pc.y1].every(Number.isFinite) || pc.x1 <= pc.x0 || pc.y1 <= pc.y0) add('piece-box', `piece "${pc.id}" has no box (${pc.x0}, ${pc.y0} → ${pc.x1}, ${pc.y1})`);
+    else if (!inBounds(pc.x0, pc.y0) || !inBounds(pc.x1, pc.y1)) add('piece-outside', `piece "${pc.id}" is outside the room bounds`);
+    if (!Number.isInteger(pc.hp) || pc.hp < 1) add('piece-hp', `piece "${pc.id}" has ${pc.hp} hits in it: a whole number of at least one`);
+    if (room.solids.some((so) => so.rect.x0 < pc.x1 && so.rect.x1 > pc.x0 && so.rect.y0 < pc.y1 && so.rect.y1 > pc.y0)) add('piece-overlaps', `piece "${pc.id}" is inside a solid of the room`);
+  }
+
   for (const i of room.interactables ?? []) {
     if (!Number.isFinite(i.x) || !Number.isFinite(i.y) || !inBounds(i.x, i.y)) add('interactable-outside', `interactable "${i.id}" is outside the room bounds`);
     else if (!supported(i.x, i.y, 0.2)) add('interactable-floating', `interactable "${i.id}" has no floor under it`);

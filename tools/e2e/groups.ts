@@ -7,14 +7,14 @@
  * The groups are sized by what each takes on the CI runner (software GL, shared hardware: the same scene took between one and two times as long from one run to the next — `resilience` 244–492 s, `focus` 145–312 s), so that none
  * of them is the one the others wait for and the slowest run of the slowest group stays far from the job's limit. Measured on the runs of the CI (the sum of each group's scenes, at their fastest and at their slowest, in minutes;
  * a job adds about four for the checkout, the install, the browser and the build):
- *   play        9 scenes   5–10   the player's first way: a first game, the rooms, the pad, the light that follows the machine
+ *   play       10 scenes   5–10   the player's first way: a first game, the rooms, the pad, the light that follows the machine
  *   pause      5 scenes    8–16   the pause and its map, the loss of focus, the end of the adventure
  *   stability   4 scenes   5–11   a game that breaks, what it sends and keeps, whether it can be read, the sprites
  *   journey     1 scene    7–10   the whole adventure in one page, replayed bit for bit
  *   controls    9 scenes   8–15   touch, the phone classes, the HUD, the settings, the words, the text that fits
  *   saves       9 scenes   8–13   the saved games, the tabs, the checkpoints, the devtools, the sound
  *   art        17 scenes   10     what is drawn: the hero and the rooms in art, the light, the effects, the cost
- *   fights     15 scenes   8–9    what is fought: the guardians, the bottles, the bolt, the hazards, the arrival at a room
+ *   fights     16 scenes   8–9    what is fought: the guardians, the bottles, the bolt, the hazards, the arrival at a room
  * Run one with `npm run test:e2e -- --prod --group=<name>`.
  */
 export const GROUPS: Readonly<Record<string, readonly string[]>> = {
@@ -43,5 +43,5 @@ export const GROUPS: Readonly<Record<string, readonly string[]>> = {
     'fallbacks',
     'stress',
   ],
-  fights: ['crouch', 'slime', 'r1', 'death', 'magic', 'bolt', 'bottles', 'bottle4', 'progression', 'transition', 'arrival', 'boss', 'boss-death', 'hazard', 'soak'],
+  fights: ['crouch', 'slime', 'r1', 'death', 'magic', 'bolt', 'bottles', 'bottle4', 'progression', 'transition', 'arrival', 'boss', 'boss-death', 'canopy', 'hazard', 'soak'],
 };

@@ -380,6 +380,10 @@ export function createTestHooks(game: Game2D, shared: HookShared) {
       if (!(seconds > 0)) return;
       h.playerVisual.sync(session.player.view, 1, seconds);
     },
+    /** Lets the animation clock of the actors in the room's views (a creature, a boss, a canopy that falls to pieces) run `seconds` right now: it stands still while the game is paused, and a test that follows one over time advances it by hand. */
+    advanceActors: (seconds: number) => {
+      if (seconds > 0) h.entityViews.sync(1, seconds);
+    },
     /** Lets the effects run `seconds` of their own (real) time right now — they stand still while the game is paused, so a test photographs a moment of one without waiting on the clock of a slow frame. */
     advanceEffects: (seconds: number) => {
       const e = h.effects();
@@ -419,6 +423,8 @@ export function createTestHooks(game: Game2D, shared: HookShared) {
             hp: n.health.current, hits: n.hits, anim: n.view.anim, phase: n.view.phase, phaseT: n.view.phaseT, opacity: n.view.opacity,
           };
         }),
+        // the canopies of a boss's chamber (F3.7): how many rocks each has left
+        pieces: session.pieces.pieces.map((p) => ({ id: p.id, hp: p.hp, max: p.max, broken: p.view.broken })),
         // the boss, when the room has one that stands (S29): what the fight tests read
         boss: (() => {
           const g = session.entities.find((e) => e.kind === 'guardian') as Guardian | undefined;

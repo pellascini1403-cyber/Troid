@@ -62,6 +62,21 @@ export interface GateDef {
   closeWhen?: string;
 }
 
+/**
+ * A piece of an arena that the guardian's attacks wear down (docs/PROMPT26-LOG.md F3.7): a ledge of crystal that the hero can stand on or under and that stops what falls from above. It has `hp` hits in it; the room is built with it whole
+ * every time it is entered (it is never saved). Its box is solid like any ledge: one-way, so a jump is never trapped under it.
+ */
+export interface PieceDef {
+  /** Unique within the room. */
+  id: string;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** How many rocks it takes before it breaks. */
+  hp: number;
+}
+
 /** Where a way out leads: a room and one of ITS entries (a spawn point). */
 export interface Destination {
   room: string;
@@ -222,6 +237,8 @@ export interface RoomDefinition {
   spawns?: SpawnDef[];
   /** Doors that open with world flags. */
   gates?: GateDef[];
+  /** The pieces of the arena that the guardian wears down (a canopy of crystal that stops its rocks): F3.7. */
+  pieces?: PieceDef[];
   /** Ways out of the room. */
   exits?: ExitDef[];
   /** Things the player can interact with: pickups, levers… (docs/GAME-SPEC-2D.md §12). Rewards write world flags. */
